@@ -87,10 +87,19 @@ export async function buildLogDraft(ctx: MutationCtx, userId: string, a: DraftLo
     const s = a.session;
     const usual = usualSets(await allSessions(ctx, userId));
     // An exercise with no sets takes its usual sets; when the log has none it is KEPT with no sets (the person's word, never invented sets).
-    const exercises = s.kind === "gym" ? s.exercises.flatMap((e) => (e.sets.length > 0 ? [e] : withUsualSets(e, usual))) : [];
+    const filled: string[] = [];
+    const exercises = s.kind === "gym" ? s.exercises.flatMap((e) => {
+      if (e.sets.length > 0) return [e];
+      const made = withUsualSets(e, usual);
+      for (const m of made) if (m.sets.length > 0) filled.push(m.name);
+      return made;
+    }) : [];
     const candidate: ImportSessionDraft = { ...s, exercises, date: new Date(at).toISOString() };
     const ok = draftToSession(candidate, { name: "log", createdAt: at }, "check", () => "check", new Set());
-    if (ok) draft.session = candidate;
+    if (ok) {
+      draft.session = candidate;
+      if (filled.length > 0) draft.usualSets = filled;
+    }
     else drops.push("The session was left out: it did not validate.");
   } else if (a.session) drops.push("The session was left out: it needs a category (kind).");
   if (goal) {

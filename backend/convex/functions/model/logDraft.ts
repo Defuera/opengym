@@ -55,6 +55,8 @@ export interface StoredLogDraft {
   /** Made outside the log chat: Done writes the parts only, no log entry (ADR-032, step D). Absent on drafts stored before step D: they make an entry. */
   noEntry?: boolean;
   plain?: boolean;
+  /** Names of the exercises code filled with the usual sets because the person gave none (ADR-045). */
+  usualSets?: string[];
   appliedAt?: number;
   entryId?: string;
 }
@@ -118,7 +120,7 @@ export interface LogView {
   color?: string;
   summary: string;
   at: number;
-  session?: { type: string; focus?: string; minutes?: number; distanceKm?: number; exercises: { name: string; sets: string }[] };
+  session?: { type: string; focus?: string; minutes?: number; distanceKm?: number; exercises: { name: string; sets: string; usualSets?: true }[] };
   goal?: GoalInput;
   limit?: LimitDraft;
   note?: ContextInput;
@@ -146,7 +148,7 @@ export function logView(d: StoredLogDraft, state: LogView["state"]): LogView {
             ...(s.focus ? { focus: s.focus } : {}),
             ...(s.minutes !== undefined ? { minutes: s.minutes } : {}),
             ...(s.distanceKm !== undefined ? { distanceKm: s.distanceKm } : {}),
-            exercises: s.exercises.map((e) => ({ name: e.name, sets: formatSets(e as PlanExercise) })),
+            exercises: s.exercises.map((e) => ({ name: e.name, sets: formatSets(e as PlanExercise), ...(d.usualSets?.includes(e.name) ? { usualSets: true as const } : {}) })),
           },
         }
       : {}),

@@ -179,6 +179,9 @@ describe("bad drafts and no AI", () => {
     await send("m1", "bench, dips and a plank");
     await settle(t);
     expect((await lastAssistant()).proposal).toMatchObject({ session: { exercises: [{ name: "Bench press", sets: expect.stringContaining("8") }, { name: "Dips" }, { name: "Plank", sets: "" }] } });
+    // Code says which exercise got the usual sets: only that one (ADR-045).
+    const view = (await lastAssistant()).proposal as { session: { exercises: { usualSets?: true }[] } };
+    expect(view.session.exercises.map((e) => e.usualSets)).toEqual([true, undefined, undefined]);
     await done("m2", "m1");
     await settle(t);
     const s = (await sessions()).find((x) => x.sessionId !== "old")!;

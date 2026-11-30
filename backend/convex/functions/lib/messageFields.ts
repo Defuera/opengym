@@ -69,6 +69,8 @@ export const logProposal = v.object({
   /** Made outside the log chat: Done writes the parts only, no entry. */
   noEntry: v.optional(v.boolean()),
   plain: v.optional(v.boolean()),
+  /** Names of the session exercises the person gave no sets for and code filled with the usual sets (ADR-045). */
+  usualSets: v.optional(v.array(v.string())),
   appliedAt: v.optional(v.number()),
   entryId: v.optional(v.string()),
 });

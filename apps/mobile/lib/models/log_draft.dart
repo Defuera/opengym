@@ -34,7 +34,7 @@ class LogDraftSession {
       exercises: <(String, String)>[
         if (raw is List)
           for (final Object? e in raw)
-            if (e is Map) (str(e['name']), str(e['sets'])),
+            if (e is Map) (str(e['name']), _setsText(e)),
       ],
     );
   }
@@ -110,6 +110,12 @@ class LogDraft {
       entryId: strOrNull(v['entryId']),
     );
   }
+}
+
+/// The short sets text; code marks sets it filled in itself (the person gave none).
+String _setsText(Map<Object?, Object?> e) {
+  final String sets = str(e['sets']);
+  return e['usualSets'] == true ? (sets.isEmpty ? 'usual sets' : '$sets · usual sets') : sets;
 }
 
 String _num(num n) => n == n.truncate() ? n.toInt().toString() : n.toString();

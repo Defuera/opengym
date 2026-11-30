@@ -153,4 +153,22 @@ void main() {
     expect(d.kindLabel, 'Change limit');
     expect(d.limitRows, <(String, String)>[('Body part', 'Left knee')]); // the title is the summary: not repeated
   });
+
+  test('sets that code filled in are marked "usual sets" on the draft card', () {
+    final LogDraft? d = LogDraft.fromJson(<String, dynamic>{
+      'type': 'log',
+      'kind': 'Training',
+      'summary': 'abs',
+      'at': 1,
+      'session': <String, dynamic>{
+        'type': 'Gym',
+        'exercises': <Object>[
+          <String, dynamic>{'name': 'Gymnast abs', 'sets': '4 × 26', 'usualSets': true},
+          <String, dynamic>{'name': 'Dips', 'sets': '3 × 10'},
+        ],
+      },
+      'state': 'open',
+    });
+    expect(d!.session!.exercises, <(String, String)>[('Gymnast abs', '4 × 26 · usual sets'), ('Dips', '3 × 10')]);
+  });
 }

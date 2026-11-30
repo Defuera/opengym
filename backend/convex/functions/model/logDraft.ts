@@ -103,12 +103,13 @@ const ymd = (ms: number): [number, number, number] => {
 export type Wrote = "added" | "changed" | false;
 
 /** The fixed reply to Done, built by code from what was written: "Logged: dinner, pasta. Session added." Without an entry: "Goal added." Pure. */
-export function logDoneText(d: StoredLogDraft, wrote: { session: boolean; goal: Wrote; limit: Wrote; note: Wrote }, now: number): string {
+export function logDoneText(d: StoredLogDraft, wrote: { session: boolean; goal: Wrote; limit: Wrote; note: Wrote }, now: number, intoOpen = false): string {
   const word = (name: string, w: Wrote) => (w === "added" ? `${name} added.` : w === "changed" ? `${name} changed.` : "");
   const extra = [wrote.session ? "Session added." : "", word("Goal", wrote.goal), word("Limit", wrote.limit), word("Note", wrote.note)].filter(Boolean);
   if (d.noEntry) return extra.length > 0 ? extra.join(" ") : "Nothing was changed: what it would change is gone.";
   const when = day(d.at, now);
   const base = d.summary.trim().replace(/[.\s]+$/, "");
+  if (intoOpen) return [`Added to your open session: ${base}.`, ...extra].join(" ");
   const withDay = when && !base.toLowerCase().includes(when) ? `${base}, ${when}` : base;
   return [`Logged: ${withDay}.`, ...extra].join(" ");
 }

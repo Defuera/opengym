@@ -59,3 +59,4 @@ This directory holds the Architecture Decision Records (ADRs) for Gym Days (Open
 | [042](042-session-fits-the-routine.md) | The Coach Reads the Routine From the Raw Session Times and Follows the Program Order | Time budget Rejected, program order Proposed |
 | [043](043-comment-uses-the-composer.md) | The Comment on an Exercise Uses the Same Composer as the Chat, With Photos | Accepted |
 | [044](044-coach-talks-like-a-coach.md) | The Coach Talks Like a Coach, Not Like a Form | Accepted (replaces one rule of 032; narrows 022) |
+| [045](045-report-goes-into-open-session.md) | What the Person Reports During an Open Session Goes Into That Session | Proposed |

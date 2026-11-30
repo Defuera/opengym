@@ -1,6 +1,6 @@
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { allSessions, contextByItemId, fromSession, goalByGoalId, messageByMessageId } from "./db";
+import { allSessions, contextByItemId, fromSession, goalByGoalId, messageByMessageId, threadByThreadId } from "./db";
 import { knownCategories } from "./categoriesDb";
 import { ensureCategory } from "./categoriesDb";
 import { storeEntry } from "./entriesDb";
@@ -8,6 +8,7 @@ import { markFactsChanged, scheduleReview } from "./factsChanged";
 import { fileByFileId } from "./files";
 import { limitByLimitId } from "./limitsDb";
 import { writeImportItems } from "./importWrite";
+import { type ReportedExercise, reportDone } from "../model/openSession";
 import { finalizeLogExercises, usualSets } from "../model/ai/jobs/parseLog";
 import { finalizeGoalExercise, mergeRules } from "../model/goalDraft";
 import { normaliseCategory } from "../model/entryCategory";
@@ -31,6 +32,17 @@ export async function logThreadMessages(ctx: Reader, userId: string, threadId: s
 /** What the log of this thread holds up to a point: the words joined by a blank line, and every file. */
 export async function logThreadContent(ctx: Reader, userId: string, threadId: string, upTo?: number) {
   return logContent((await logThreadMessages(ctx, userId, threadId, upTo)).map((m) => ({ role: m.role, text: m.text, fileIds: m.fileIds, ...(m.voice ? { voice: m.voice } : {}), answered: m.answer !== undefined })));
+}
+
+/**
+ * The open session a gym log goes into: the one the thread is pinned to (`openSessionId` of the thread), when it is still the open session now
+ * and the log is not about a time before it started (a log of yesterday is not part of this session). Null otherwise: the log makes its own session as before.
+ */
+async function openTarget(ctx: MutationCtx, userId: string, threadId: string, at: number) {
+  const thread = await threadByThreadId(ctx, userId, threadId);
+  if (!thread?.openSessionId) return null;
+  const row = await ctx.db.query("openSession").withIndex("by_user", (q) => q.eq("userId", userId)).unique();
+  return row && row.id === thread.openSessionId && at >= row.startedAt - 3_600_000 ? row : null;
 }
 
 type DraftExercise = ImportSessionDraft["exercises"][number];
@@ -167,8 +179,17 @@ export async function applyLogDraft(ctx: MutationCtx, userId: string, message: D
   const made: { sessionId?: string; goalId?: string; limitId?: string; contextId?: string } = {};
   const wrote: { session: boolean; goal: Wrote; limit: Wrote; note: Wrote } = { session: false, goal: false, limit: false, note: false };
   const edits = draft.edits ?? {};
+  let intoOpen = false;
 
-  if (draft.session) {
+  // A gym log in a thread of a session that is still open goes into THAT session as done sets, and makes no second session (ADR-045).
+  const target = draft.session?.kind === "gym" ? await openTarget(ctx, userId, message.threadId, draft.at) : null;
+  if (draft.session && target) {
+    const stamp = Date.now().toString(36);
+    let n = 0;
+    const exercises = reportDone(target.exercises, draft.session.exercises as ReportedExercise[], () => `${stamp}r${(n++).toString(36)}`, now);
+    await ctx.db.patch(target._id, { exercises, rev: target.rev + 1, updatedAt: now, updatedBy: "coach" });
+    intoOpen = true;
+  } else if (draft.session) {
     const session = draftToSession({ ...draft.session, date: new Date(draft.at).toISOString() }, { name: "log", createdAt: draft.at }, entryId, () => `${entryId}-s`, new Set());
     if (session) {
       await writeImportItems(ctx, userId, { sessions: [fromSession(session)] });
@@ -213,7 +234,8 @@ export async function applyLogDraft(ctx: MutationCtx, userId: string, message: D
   }
   wrote.session = made.sessionId !== undefined;
   let storedEntry: string | undefined;
-  if (!draft.noEntry) {
+  // The reported sets are in the open session; the finished session will be the record, so no entry repeats them (no double count in the coach's picture, ADR-045).
+  if (!draft.noEntry && !intoOpen) {
     // ONE entry from the person's words and files, unchanged, labelled from the draft (the reader job does not run).
     const content = await entryContent(ctx, userId, message);
     const fileIds: string[] = [];
@@ -225,6 +247,6 @@ export async function applyLogDraft(ctx: MutationCtx, userId: string, message: D
   if (wrote.session || wrote.goal || wrote.limit || wrote.note) await markFactsChanged(ctx, userId);
   if (made.sessionId !== undefined) await scheduleReview(ctx, userId, made.sessionId);
   await ctx.db.patch(message._id, { proposal: { ...p, appliedAt: now, ...(storedEntry ? { entryId: storedEntry } : {}) } });
-  const out = logDoneText(draft, wrote, now);
+  const out = logDoneText(draft, wrote, now, intoOpen);
   return { status: "applied", text: out, ...(storedEntry ? { entryId: storedEntry } : {}) };
 }

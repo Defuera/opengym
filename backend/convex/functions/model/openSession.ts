@@ -167,6 +167,41 @@ export function removeOne(current: OpenExercise[], exerciseId: string): OneChang
   return { ok: true, exercises: current.filter((x) => x.id !== exerciseId) };
 }
 
+/** One exercise the person reported as done (an approved log draft): the sets as the person gave them. */
+export interface ReportedExercise {
+  name: string;
+  measure?: string;
+  sets: { reps?: number; kg?: number; max?: boolean; minutes?: number; distanceKm?: number }[];
+}
+
+/**
+ * Writes what the person reported (and approved) into the open session as DONE sets, stamped `now` (ADR-045). Plain code, one pass.
+ * An exercise is matched by name (the same `key` as everywhere here). Its sets already done stay exactly as they are; the reported sets
+ * fill its not-done slots in order, the rest follow the last set; a not-done slot the report does not reach stays planned. An exercise that
+ * is not in the session is added with its sets done. An exercise reported with no sets changes nothing. Sets are cut to the caps.
+ */
+export function reportDone(current: OpenExercise[], reported: ReportedExercise[], newId: () => string, now: number): OpenExercise[] {
+  let list = current.slice();
+  for (const r of reported) {
+    const time = r.measure === "time";
+    const fresh: OpenSet[] = r.sets.map((s) => (time ? { minutes: s.minutes ?? 0, ...(s.distanceKm !== undefined ? { distanceKm: s.distanceKm } : {}), done: true, at: now } : { reps: s.reps ?? 0, kg: s.kg ?? 0, max: s.max ?? false, done: true, at: now }));
+    if (fresh.length === 0 || !key(r.name)) continue;
+    const i = list.findIndex((e) => key(e.name) === key(r.name));
+    if (i < 0) {
+      if (list.length >= OPEN_SESSION_MAX_EXERCISES) continue;
+      list = [...list, { id: newId(), name: r.name.trim(), ...(time ? { measure: "time" as const } : {}), sets: fresh.slice(0, OPEN_SESSION_MAX_SETS), fresh: false, carry: false }];
+      continue;
+    }
+    const old = list[i]!;
+    const sets: OpenSet[] = [];
+    let next = 0;
+    for (const s of old.sets) sets.push(s.done || next >= fresh.length ? s : fresh[next++]!);
+    sets.push(...fresh.slice(next));
+    list[i] = { ...old, sets: sets.slice(0, OPEN_SESSION_MAX_SETS) };
+  }
+  return list;
+}
+
 /** The fields an outside writer's whole new plan sets (jobs/openSession:replacePlan and the coach's rebuild). Focus cut to 40, the note to 400. */
 export function rebuiltPlan(current: OpenExercise[], planned: PlannedExercise[], newId: () => string, focus?: string, planNote?: string) {
   return {

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "../functions/_generated/api";
 import { COACH_TURN_FALLBACK, coachTurnJob } from "../functions/model/ai/jobs/coachTurn";
 import { learnPlaceJob } from "../functions/model/ai/jobs/learnPlace";
-import type { OpenExercise } from "../functions/model/openSession";
+import { exerciseStamp, type OpenExercise } from "../functions/model/openSession";
 import { TOKEN, setup, settle, stubOpenAi, type T } from "./helpers";
 
 /** ADR-032 step A: one chat turn with functions, sent from the session or an exercise. */
@@ -192,6 +192,41 @@ describe("the coach turn refuses what it may not do", () => {
     const other = await t.mutation(internal.jobs.coachTurn.save, { userId: "owner", threadId: "th1", turnId: "m2", openSessionId: "s0", rev: 2, message: "x", actions: [replace], sources: [] });
     expect(other[0]).toMatchObject({ status: "rejected", reason: "another session is open now" });
     expect((await open()).rev).toBe(2);
+  });
+
+  it("the app wrote to the session while the coach thought: removes of untouched exercises still apply together (ADR-045)", async () => {
+    await world();
+    await send("m1", "remove the rest", CONTEXT);
+    const seen = { exercises: EXERCISES.map((e) => ({ id: e.id, stamp: exerciseStamp(e) })), placeId: "p-gym" };
+    // The phone saves again (rev 2) and the person ticks a set of Squat; Single-leg stand and Leg press are as the coach read them.
+    const ticked = EXERCISES.map((e) => (e.id === "e1" ? { ...e, sets: [set(true), set(true)] } : e));
+    await t.mutation(api.commands.openSession.put, { token: TOKEN, session: { id: "s1", kind: "gym", type: "Gym", startedAt: 1000, placeId: "p-gym", exercises: ticked } });
+    const rm = (id: string, ex: string) => ({ id, name: "remove_open_exercise", arguments: { exerciseId: ex } });
+    const r = await t.mutation(internal.jobs.coachTurn.save, { userId: "owner", threadId: "th1", turnId: "m1", openSessionId: "s1", rev: 1, seen, message: "I removed the other planned exercises.", actions: [rm("a1", "e2"), rm("a2", "e3"), rm("a3", "e1")], sources: [] });
+    expect(r.map((x) => x.status)).toEqual(["applied", "applied", "rejected"]);
+    expect((await open()).session!.exercises.map((e) => e.id)).toEqual(["e1"]);
+    expect((await open()).rev).toBe(3);
+  });
+
+  it("an exercise that changed since the coach read it is refused; the others apply; the text says what was not done", async () => {
+    await world();
+    await send("m1", "remove the rest", CONTEXT);
+    const seen = { exercises: EXERCISES.map((e) => ({ id: e.id, stamp: exerciseStamp(e) })), placeId: "p-gym" };
+    const changed = EXERCISES.map((e) => (e.id === "e3" ? { ...e, comment: "knee hurt" } : e));
+    await t.mutation(api.commands.openSession.put, { token: TOKEN, session: { id: "s1", kind: "gym", type: "Gym", startedAt: 1000, placeId: "p-gym", exercises: changed } });
+    const rm = (id: string, ex: string) => ({ id, name: "remove_open_exercise", arguments: { exerciseId: ex } });
+    const r = await t.mutation(internal.jobs.coachTurn.save, { userId: "owner", threadId: "th1", turnId: "m1", openSessionId: "s1", rev: 1, seen, message: "I removed the other planned exercises.", actions: [rm("a1", "e2"), rm("a2", "e3")], sources: [] });
+    expect(r).toMatchObject([{ status: "applied" }, { status: "rejected", reason: "the session changed since the coach read it" }]);
+    const text = (await messages()).find((m) => m.role === "assistant")!.text;
+    expect(text).toBe("I removed the other planned exercises.\n\nNot done: remove Leg press (the session changed since the coach read it). Ask me again if you still want it.");
+  });
+
+  it("every rejected action is named in the text", async () => {
+    await world();
+    await send("m1", "swap it", CONTEXT);
+    await t.mutation(api.commands.openSession.put, { token: TOKEN, session: { id: "s1", kind: "gym", type: "Gym", startedAt: 1000, placeId: "p-gym", exercises: EXERCISES } });
+    await t.mutation(internal.jobs.coachTurn.save, { userId: "owner", threadId: "th1", turnId: "m1", openSessionId: "s1", rev: 1, message: "Swapped.", actions: [{ id: "a1", name: "replace_open_exercise", arguments: { exerciseId: "e2", exercise: BALANCE } }], sources: [] });
+    expect((await messages()).find((m) => m.role === "assistant")!.text).toContain("Not done: change Single-leg stand to Balance board stand (the session changed since the coach read it).");
   });
 
   it("a place change needs the person's own words or photo; an avoided exercise is refused; ids are used once", async () => {

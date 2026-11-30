@@ -11,7 +11,7 @@ import { requestExerciseArt } from "./exerciseArtDb";
 import { buildLogDraft } from "./logDraftDb";
 import { addDetail, placeDetail, sessionPlaceDetail, programDetail, proposeDetail, removeDetail, replaceDetail } from "../model/actionDetail";
 import { type ActionResult, type CoachAction, CoachActionSchema, editPlaceText, toPlanned } from "../model/coachTools";
-import { type OneChange, type OpenExercise, addOne, removeOne, replaceOne } from "../model/openSession";
+import { type OneChange, type OpenExercise, type SessionSeen, addOne, exerciseStamp, removeOne, replaceOne } from "../model/openSession";
 import { logDetail, type StoredLogDraft } from "../model/logDraft";
 import type { StoredProposal } from "../model/proposalText";
 import { finalizePlan } from "../model/proposals";
@@ -22,6 +22,8 @@ export interface TurnBase {
   turnId: string;
   openSessionId?: string;
   rev?: number;
+  /** What the coach read of the open session, exercise by exercise (ADR-045). With it a newer rev blocks only the actions that touch what changed. */
+  seen?: SessionSeen;
   /** The screen the person sent the message from: only a hint. On "log" a draft always makes an entry; elsewhere a draft makes one when it has a category (ADR-032). */
   screen?: string;
 }
@@ -32,12 +34,51 @@ type Evidence = "person_said" | "seen_in_photo";
 
 const SESSION_TOOLS = new Set(["set_session_place", "replace_open_exercise", "add_open_exercise", "remove_open_exercise", "rebuild_open_session"]);
 
-/** Why the open session cannot be changed by this turn, or null. A stale rev or another session is refused (ADR-028: the phone wins). */
-function sessionProblem(row: Row | null, base: TurnBase): string | null {
+const CHANGED = "the session changed since the coach read it";
+
+/**
+ * Why the open session cannot be changed by this action, or null. Another session is refused (ADR-028: the phone wins).
+ * A newer rev alone is not a reason (the app bumps it on every save, and the coach reads seconds before it writes, ADR-045):
+ * with what the coach read (`seen`), the action is refused only when the exercise it touches (or the place) is not as the coach read it.
+ * Without `seen`, or for a rebuild (it is about the whole session), a newer rev refuses as before.
+ */
+function sessionProblem(row: Row | null, base: TurnBase, a: CoachAction): string | null {
   if (!row || base.openSessionId === undefined) return "no session is open";
   if (row.id !== base.openSessionId) return "another session is open now";
-  if (base.rev !== undefined && row.rev !== base.rev) return "the session changed since the coach read it";
-  return null;
+  if (base.rev === undefined || row.rev === base.rev) return null;
+  const seen = base.seen;
+  if (!seen || a.name === "rebuild_open_session") return CHANGED;
+  if (a.name === "set_session_place") return row.placeId === seen.placeId ? null : CHANGED;
+  const id = a.name === "add_open_exercise" ? a.arguments.afterExerciseId : a.name === "replace_open_exercise" || a.name === "remove_open_exercise" ? a.arguments.exerciseId : undefined;
+  if (id === undefined) return null;
+  const before = seen.exercises.find((x) => x.id === id)?.stamp;
+  const now = row.exercises.find((x) => x.id === id);
+  // An exercise the coach never saw is not found by the plain check below; one it saw and that is gone or different is a change.
+  if (before === undefined) return null;
+  return now && exerciseStamp(now) === before ? null : CHANGED;
+}
+
+/** The words for an action in the "Not done" line: "remove Leg Press", "add Wall Sit". */
+function actionWhat(a: CoachAction, exercises: OpenExercise[]): string {
+  const ex = (id: string) => exercises.find((e) => e.id === id)?.name ?? "an exercise";
+  switch (a.name) {
+    case "remove_open_exercise":
+      return `remove ${ex(a.arguments.exerciseId)}`;
+    case "replace_open_exercise":
+      return `change ${ex(a.arguments.exerciseId)} to ${a.arguments.exercise.name.trim()}`;
+    case "add_open_exercise":
+      return `add ${a.arguments.exercise.name.trim()}`;
+    case "set_session_place":
+      return "change the place of the session";
+    case "update_place":
+      return "update the place";
+    case "rebuild_open_session":
+      return "rebuild the session";
+    case "draft_log":
+      return "draft the log";
+    case "propose_program":
+      return "propose the program";
+  }
 }
 
 /** Why the person's message cannot be the evidence, or null. Only the person's own words or a photo of this turn count (ADR-021, ADR-032). */
@@ -56,15 +97,15 @@ async function evidenceProblem(ctx: Ctx, userId: string, trigger: Doc<"messages"
  * written once, with `rev + 1` and `updatedBy: "coach"`. A rebuild writes nothing: it is checked the same way and returned as a
  * proposal (status "drafted"), one per turn, for the message to hold until the person approves (lib/proposalDb.ts).
  */
-export async function executeActions(ctx: Ctx, userId: string, base: TurnBase, actions: unknown[]): Promise<{ results: ActionResult[]; proposal?: StoredProposal | StoredLogDraft; program?: { brief: string; programId?: string } }> {
+export async function executeActions(ctx: Ctx, userId: string, base: TurnBase, actions: unknown[]): Promise<{ results: ActionResult[]; notDone: { what: string; reason: string }[]; proposal?: StoredProposal | StoredLogDraft; program?: { brief: string; programId?: string } }> {
   const results: ActionResult[] = [];
+  const notDone: { what: string; reason: string }[] = [];
   const row = await ctx.db.query("openSession").withIndex("by_user", (q) => q.eq("userId", userId)).unique();
-  const problem = sessionProblem(row, base);
   let exercises: OpenExercise[] = row?.exercises ?? [];
   let changed = false;
   let placeId = row?.placeId;
   const trigger = await messageByMessageId(ctx, userId, base.turnId);
-  const seen = new Set<string>();
+  const seenIds = new Set<string>();
   let facts: { sessions: Session[]; limits: Limit[] } | null = null;
   // The plan safety limits and the avoid rules, as for any proposed plan. The weight cap reads the FULL history.
   const safe = async (list: PlanExercise[]) => {
@@ -82,19 +123,25 @@ export async function executeActions(ctx: Ctx, userId: string, base: TurnBase, a
     const rawObj = (raw ?? {}) as { id?: unknown; name?: unknown };
     const actionId = typeof rawObj.id === "string" ? rawObj.id : "";
     const name = typeof rawObj.name === "string" ? rawObj.name : "";
-    const reject = (reason: string) => results.push({ actionId, name, status: "rejected", reason });
+    let what = name ? name.replace(/_/g, " ") : "an action";
+    const reject = (reason: string) => {
+      results.push({ actionId, name, status: "rejected", reason });
+      notDone.push({ what, reason });
+    };
     const parsed = CoachActionSchema.safeParse(raw);
     if (!parsed.success) {
       reject("invalid action");
       continue;
     }
     const a: CoachAction = parsed.data;
-    if (seen.has(a.id)) {
+    if (seenIds.has(a.id)) {
       reject("the action id is used twice");
       continue;
     }
-    seen.add(a.id);
-    if (SESSION_TOOLS.has(a.name) && problem) {
+    seenIds.add(a.id);
+    what = actionWhat(a, row?.exercises ?? []);
+    const problem = SESSION_TOOLS.has(a.name) ? sessionProblem(row, base, a) : null;
+    if (problem) {
       reject(problem);
       continue;
     }
@@ -227,5 +274,5 @@ export async function executeActions(ctx: Ctx, userId: string, base: TurnBase, a
 
   if (changed && row) await ctx.db.patch(row._id, { exercises, ...(placeId !== undefined ? { placeId } : {}), rev: row.rev + 1, updatedAt: Date.now(), updatedBy: "coach" });
   if (art.length > 0) await requestExerciseArt(ctx, userId, [...new Set(art)].filter((x) => x.length > 0).slice(0, 12));
-  return { results, ...(proposal ? { proposal } : {}), ...(program ? { program } : {}) };
+  return { results, notDone, ...(proposal ? { proposal } : {}), ...(program ? { program } : {}) };
 }

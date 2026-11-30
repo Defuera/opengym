@@ -109,3 +109,9 @@ export function editPlaceText(text: string, add?: string, remove?: string): stri
   if (a && !now.toLowerCase().includes(a.toLowerCase())) return now ? `${now}\n${a}` : a;
   return now;
 }
+
+/** A line for the message when actions were refused, written by code: what was not done and why. Null when none was refused. */
+export function notDoneLine(items: { what: string; reason: string }[]): string | null {
+  if (items.length === 0) return null;
+  return `Not done: ${items.map((i) => `${i.what} (${i.reason})`).join("; ")}. Ask me again if you still want it.`;
+}

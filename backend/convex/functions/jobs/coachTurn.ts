@@ -18,6 +18,8 @@ import { fileByFileId, loadAttachment } from "../lib/files";
 import { coachQuestion } from "../lib/messageFields";
 import { allPlaces } from "../lib/placesDb";
 import { liveProgramDocs } from "../lib/programsDb";
+import { exerciseStamp } from "../model/openSession";
+import { notDoneLine } from "../model/coachTools";
 import { coachTurnJob } from "../model/ai/jobs/coachTurn";
 import { type AttachedFile, assembleCoachContext } from "../model/coachContext";
 import { editablesForTurn, turnScreen } from "../model/coachTurnInput";
@@ -96,7 +98,7 @@ export const input = internalQuery({
       ...(unanswered.length > 0 ? { attachedToThisMessage: chat.files.filter((f) => unanswered.includes(f.fileId)).map((f) => f.name) } : {}),
     };
     const withComment = { ...chat, entryImages: [...chat.entryImages, ...commentImages].slice(0, COACH_IMAGE_MAX) };
-    return { chat: log ? { ...withComment, files: log.files } : withComment, turn, log: log ? { photosOnly: log.photosOnly } : null, base: { turnId: messageId, screen: screen.screen, ...(row ? { openSessionId: row.id, rev: row.rev } : {}) } };
+    return { chat: log ? { ...withComment, files: log.files } : withComment, turn, log: log ? { photosOnly: log.photosOnly } : null, base: { turnId: messageId, screen: screen.screen, ...(row ? { openSessionId: row.id, rev: row.rev, seen: { exercises: row.exercises.map((e) => ({ id: e.id, stamp: exerciseStamp(e) })), ...(row.placeId !== undefined ? { placeId: row.placeId } : {}) } } : {}) } };
   },
 });
 
@@ -112,6 +114,8 @@ export const save = internalMutation({
     turnId: v.string(),
     openSessionId: v.optional(v.string()),
     rev: v.optional(v.number()),
+    /** What the coach read of the open session, exercise by exercise (ADR-045). */
+    seen: v.optional(v.object({ exercises: v.array(v.object({ id: v.string(), stamp: v.string() })), placeId: v.optional(v.string()) })),
     message: v.string(),
     actions: v.array(v.any()),
     question: v.optional(coachQuestion),
@@ -123,7 +127,7 @@ export const save = internalMutation({
     /** The goal or note chat had no AI answer: code drafts the person's words as a goal or a note. */
     plainPart: v.optional(v.union(v.literal("goal"), v.literal("note"))),
   },
-  handler: async (ctx, { userId, threadId, turnId, openSessionId, rev, message, actions, question, sources, plainLog, screen, plainPart }) => {
+  handler: async (ctx, { userId, threadId, turnId, openSessionId, rev, seen, message, actions, question, sources, plainLog, screen, plainPart }) => {
     const thread = await threadByThreadId(ctx, userId, threadId);
     if (!thread) return null;
     const now = Date.now();
@@ -133,8 +137,11 @@ export const save = internalMutation({
       await ctx.db.patch(thread._id, { pending, status: pending > 0 ? "thinking" : "idle" });
       return done.actions ?? [];
     }
-    const made = await executeActions(ctx, userId, { turnId, ...(screen !== undefined ? { screen } : {}), ...(openSessionId !== undefined ? { openSessionId } : {}), ...(rev !== undefined ? { rev } : {}) }, actions);
+    const made = await executeActions(ctx, userId, { turnId, ...(screen !== undefined ? { screen } : {}), ...(openSessionId !== undefined ? { openSessionId } : {}), ...(rev !== undefined ? { rev } : {}), ...(seen ? { seen } : {}) }, actions);
     const { results } = made;
+    // A refused action is said in words written by code, so the text never claims a change that did not happen.
+    const refused = notDoneLine(made.notDone);
+    const said = refused ? `${message.trimEnd()}\n\n${refused}` : message;
     // The trace of the turn gets what each action did, so a bad turn can be read back (ADR-027, ADR-032).
     const calls = await ctx.db.query("aiCalls").withIndex("by_user_and_job", (q) => q.eq("userId", userId).eq("job", "coach_turn")).order("desc").take(20);
     const call = calls.find((c) => c.ref === turnId);
@@ -156,10 +163,10 @@ export const save = internalMutation({
     // A proposal always carries its two fixed answers; the model's own answers are dropped (ADR-032).
     const asked = proposal ? (proposal.type === "log" ? logQuestion(questionText) : proposalQuestion(questionText)) : question;
     const messageId = crypto.randomUUID();
-    const messageDocId = await ctx.db.insert("messages", { userId, messageId, threadId, role: "assistant", text: message, fileIds: [], sources, turnId, actions: results, ...(asked ? { question: asked } : {}), ...(proposal ? { proposal } : {}), createdAt: now });
+    const messageDocId = await ctx.db.insert("messages", { userId, messageId, threadId, role: "assistant", text: said, fileIds: [], sources, turnId, actions: results, ...(asked ? { question: asked } : {}), ...(proposal ? { proposal } : {}), createdAt: now });
     // propose_program: the proposal is started with this message (the program card shows under it); the job build_program writes it (ADR-026).
     if (made.program) await startProgramProposal(ctx, userId, thread, messageDocId, messageId, made.program.brief, now, made.program.programId);
-    await ctx.db.patch(thread._id, { pending, status: pending > 0 ? "thinking" : "idle", error: undefined, updatedAt: now, lastMessage: truncate(message, 200) });
+    await ctx.db.patch(thread._id, { pending, status: pending > 0 ? "thinking" : "idle", error: undefined, updatedAt: now, lastMessage: truncate(said, 200) });
     return results;
   },
 });

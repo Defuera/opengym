@@ -48,6 +48,18 @@ const key = (name: string) => name.trim().toLowerCase().replace(/\s+/g, " ");
 /** The person's own work on an exercise: a done set or a comment (text or photos). An outside writer never touches it. */
 export const hasDone = (e: OpenExercise) => e.sets.some((s) => s.done) || !!e.comment || (e.commentFileIds?.length ?? 0) > 0;
 
+/** A short stamp of one exercise as it is now: equal stamps mean nothing in it changed. Keys are sorted, so the order of fields does not matter. */
+export function exerciseStamp(e: OpenExercise): string {
+  const sort = (x: unknown): unknown => (Array.isArray(x) ? x.map(sort) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x as object).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, sort(v)])) : x);
+  return JSON.stringify(sort(e));
+}
+
+/** What the coach read of the open session: a stamp of each exercise and the place. A later app write only blocks an action that touches what changed. */
+export interface SessionSeen {
+  exercises: { id: string; stamp: string }[];
+  placeId?: string;
+}
+
 /** A planned exercise in the open shape: no set done, sets cut to the cap. */
 export function toOpenExercise(p: PlannedExercise, id: string): OpenExercise {
   const time = p.measure === "time";

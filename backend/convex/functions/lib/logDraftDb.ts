@@ -9,7 +9,7 @@ import { fileByFileId } from "./files";
 import { limitByLimitId } from "./limitsDb";
 import { writeImportItems } from "./importWrite";
 import { type ReportedExercise, reportDone } from "../model/openSession";
-import { finalizeLogExercises, usualSets } from "../model/ai/jobs/parseLog";
+import { fillPartialSets, finalizeLogExercises, usualSets } from "../model/ai/jobs/parseLog";
 import { finalizeGoalExercise, mergeRules } from "../model/goalDraft";
 import { normaliseCategory } from "../model/entryCategory";
 import { draftToSession } from "../model/importUnits";
@@ -97,16 +97,23 @@ export async function buildLogDraft(ctx: MutationCtx, userId: string, a: DraftLo
   }
   if (a.session && inLog) {
     const s = a.session;
-    const usual = usualSets(await allSessions(ctx, userId));
+    const history = await allSessions(ctx, userId);
+    const usual = usualSets(history);
     // An exercise with no sets takes its usual sets; when the log has none it is KEPT with no sets (the person's word, never invented sets).
     const filled: string[] = [];
     const exercises = s.kind === "gym" ? s.exercises.flatMap((e) => {
-      if (e.sets.length > 0) return [e];
-      const made = withUsualSets(e, usual);
+      if (e.sets.length > 0) {
+        if (e.measure === "time") return [e as DraftExercise];
+        // A set with only the weight or only the reps: code fills the other from the person's history of the exercise.
+        const f = fillPartialSets(e.name, e.sets as Parameters<typeof fillPartialSets>[1], history);
+        if (f.filled) filled.push(e.name);
+        return [{ ...e, sets: f.sets } as DraftExercise];
+      }
+      const made = withUsualSets(e as DraftExercise, usual);
       for (const m of made) if (m.sets.length > 0) filled.push(m.name);
       return made;
     }) : [];
-    const candidate: ImportSessionDraft = { ...s, exercises, date: new Date(at).toISOString() };
+    const candidate: ImportSessionDraft = { ...s, exercises: exercises as ImportSessionDraft["exercises"], date: new Date(at).toISOString() };
     const ok = draftToSession(candidate, { name: "log", createdAt: at }, "check", () => "check", new Set());
     if (ok) {
       draft.session = candidate;

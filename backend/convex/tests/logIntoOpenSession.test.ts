@@ -65,6 +65,16 @@ describe("Done on a gym draft in a thread of an open session", () => {
     expect(last.text).toBe("Added to your open session: Lats and triceps.");
   });
 
+  it("a draft that repeats the done sets adds them once", async () => {
+    await world();
+    stubOpenAi(reply(() => gymDraft([{ name: "Lat Pulldown", sets: [{ reps: 10, kg: 30 }, { reps: 8, kg: 35 }] }])));
+    await send("m1", "lats again");
+    await settle(t);
+    await send("m2", "Done", { turnId: "m1", id: "approve" });
+    await settle(t);
+    expect((await open()).session!.exercises[0]!.sets.map((s) => [s.reps, s.kg, s.done])).toEqual([[10, 30, true], [8, 35, true], [10, 30, false]]);
+  });
+
   it("an activity draft keeps today's behaviour: its own session", async () => {
     await world();
     stubOpenAi(reply(() => ({ message: "x", actions: [{ id: "a1", name: "draft_log", arguments: { kind: "Training", summary: "Ride", session: { kind: "activity", type: "Ride", minutes: 25 } } }] })));

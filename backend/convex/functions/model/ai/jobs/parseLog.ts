@@ -111,6 +111,56 @@ export function usualSets(all: Session[]): Map<string, Exercise> {
   return out;
 }
 
+/** A set the coach drafted: reps or kg may be missing (the person gave only one of them). */
+export interface PartialSet {
+  reps?: number;
+  kg?: number;
+  max?: boolean;
+  failed?: boolean;
+  at?: number;
+}
+
+/**
+ * Fills the missing reps or kg of drafted sets from the person's own history of that exercise (ADR-045 addendum). Plain code.
+ * Missing reps at position i: the reps of set i of the latest gym session that has the exercise with sets; else the most common reps
+ * of that exercise over all sessions (a tie goes to the later one); else 12. Missing kg: the kg of the last set of the latest such session; else 0.
+ * `all` is oldest first. Returns the complete sets and whether code filled anything.
+ */
+export function fillPartialSets(name: string, sets: PartialSet[], all: Session[]): { sets: { reps: number; kg: number; max: boolean; failed?: boolean; at?: number }[]; filled: boolean } {
+  const key = activityKey(name);
+  const past: { reps: number; kg: number }[][] = [];
+  for (const s of all) {
+    if (s.kind !== "gym") continue;
+    for (const e of s.exercises) if (!isTimeExercise(e) && e.sets.length > 0 && activityKey(e.name) === key) past.push((e.sets as { reps: number; kg: number }[]).map((x) => ({ reps: x.reps, kg: x.kg })));
+  }
+  const latest = past[past.length - 1];
+  const common = (): number => {
+    const count = new Map<number, number>();
+    let best: number | undefined;
+    for (const sess of past) for (const x of sess) {
+      const n = (count.get(x.reps) ?? 0) + 1;
+      count.set(x.reps, n);
+      if (best === undefined || n >= (count.get(best) ?? 0)) best = x.reps;
+    }
+    return best ?? 12;
+  };
+  let filled = false;
+  let fallbackReps: number | undefined;
+  const out = sets.map((s, i) => {
+    let { reps, kg } = s;
+    if (reps === undefined) {
+      reps = latest?.[i]?.reps ?? (fallbackReps ??= common());
+      filled = true;
+    }
+    if (kg === undefined) {
+      kg = latest?.[latest.length - 1]?.kg ?? 0;
+      filled = true;
+    }
+    return { reps, kg, max: s.max ?? false, ...(s.failed !== undefined ? { failed: s.failed } : {}), ...(s.at !== undefined ? { at: s.at } : {}) };
+  });
+  return { sets: out, filled };
+}
+
 const copySets = (e: Exercise): Exercise =>
   isTimeExercise(e)
     ? ({ name: e.name, measure: "time", sets: (e.sets as { minutes: number; distanceKm?: number }[]).map((x) => ({ minutes: x.minutes, ...(x.distanceKm !== undefined ? { distanceKm: x.distanceKm } : {}) })) } as Exercise)

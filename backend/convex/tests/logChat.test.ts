@@ -190,6 +190,20 @@ describe("bad drafts and no AI", () => {
     expect(s.exercises[2]).toMatchObject({ measure: "time", sets: [] });
   });
 
+  it("a set with only the weight takes its reps from the person's history; the exercise is marked usual; Done writes full sets", async () => {
+    await world();
+    await t.mutation(api.commands.sessions.save, { token: TOKEN, session: { sessionId: "old", kind: "gym", type: "Gym", startedAt: NOW - 8 * 86_400_000, endedAt: NOW - 8 * 86_400_000 + 3_600_000, exercises: [{ name: "Lat pulldown", sets: [{ reps: 12, kg: 30, max: false }, { reps: 10, kg: 30, max: false }] }], source: "app" } });
+    stubOpenAi(reply(() => draft({ kind: "training", summary: "lats", session: { kind: "gym", type: "Gym", exercises: [{ name: "lat pulldown", sets: [{ kg: 35 }, { kg: 40 }] }] } })));
+    await send("m1", "35, 40");
+    await settle(t);
+    const view = (await lastAssistant()).proposal as { session: { exercises: { name: string; usualSets?: true }[] } };
+    expect(view.session.exercises).toMatchObject([{ name: "lat pulldown", usualSets: true }]);
+    await done("m2", "m1");
+    await settle(t);
+    const s = (await sessions()).find((x) => x.sessionId !== "old")!;
+    expect(s.exercises[0]!.sets).toEqual([{ reps: 12, kg: 35, max: false }, { reps: 10, kg: 40, max: false }]);
+  });
+
   it("a gym session with no exercise at all is not dropped either", async () => {
     await world();
     stubOpenAi(reply(() => draft({ kind: "training", summary: "went to the gym", session: { kind: "gym", type: "Gym", exercises: [] } })));

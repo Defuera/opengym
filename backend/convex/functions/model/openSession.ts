@@ -174,11 +174,33 @@ export interface ReportedExercise {
   sets: { reps?: number; kg?: number; max?: boolean; minutes?: number; distanceKm?: number }[];
 }
 
+/** Two sets are the same work: same minutes for a time exercise, else same reps and kg (matches the ADR-045 addendum). */
+const sameWork = (a: OpenSet, b: OpenSet, time: boolean) => (time ? a.minutes === b.minutes : a.reps === b.reps && a.kg === b.kg);
+
+/**
+ * Multiset match of the done sets against the reported ones. When every done set has its own equal reported set, returns the reported
+ * list in its order, with the done set (its `at`, `max`, `failed`) in place of each matched reported set, and how many reported sets were new.
+ * Otherwise null.
+ */
+function matchDone(done: OpenSet[], reported: OpenSet[], time: boolean): { sets: OpenSet[]; added: number } | null {
+  const left = done.slice();
+  const sets: OpenSet[] = [];
+  let added = 0;
+  for (const r of reported) {
+    const j = left.findIndex((d) => sameWork(d, r, time));
+    if (j >= 0) sets.push(left.splice(j, 1)[0]!);
+    else (sets.push(r), added++);
+  }
+  return left.length === 0 ? { sets, added } : null;
+}
+
 /**
  * Writes what the person reported (and approved) into the open session as DONE sets, stamped `now` (ADR-045). Plain code, one pass.
  * An exercise is matched by name (the same `key` as everywhere here). Its sets already done stay exactly as they are; the reported sets
  * fill its not-done slots in order, the rest follow the last set; a not-done slot the report does not reach stays planned. An exercise that
  * is not in the session is added with its sets done. An exercise reported with no sets changes nothing. Sets are cut to the caps.
+ * Repeat rule (ADR-045 addendum): when every done set of the exercise appears in the reported list (multiset match by reps and kg, or by minutes), the reported list is the
+ * full list of its done sets: it replaces them in the reported order, a matched set stays as it is (same `at`), and no set is added twice. Otherwise the reported sets are added as above.
  */
 export function reportDone(current: OpenExercise[], reported: ReportedExercise[], newId: () => string, now: number): OpenExercise[] {
   let list = current.slice();
@@ -193,6 +215,15 @@ export function reportDone(current: OpenExercise[], reported: ReportedExercise[]
       continue;
     }
     const old = list[i]!;
+    const doneSets = old.sets.filter((s) => s.done);
+    const match = doneSets.length > 0 ? matchDone(doneSets, fresh, time) : null;
+    if (match) {
+      // Every done set is in the report: the report is the full list of the done sets, in the reported order. A done set keeps its own values and `at`.
+      // The new sets fill the not-done slots as before: the first not-done slots are used up, one for each new set.
+      const planned = old.sets.filter((s) => !s.done).slice(match.added);
+      list[i] = { ...old, sets: [...match.sets, ...planned].slice(0, OPEN_SESSION_MAX_SETS) };
+      continue;
+    }
     const sets: OpenSet[] = [];
     let next = 0;
     for (const s of old.sets) sets.push(s.done || next >= fresh.length ? s : fresh[next++]!);

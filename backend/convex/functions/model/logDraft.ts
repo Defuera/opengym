@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { cut } from "./actionDetail";
 import { formatSets } from "./proposalText";
-import { ContextInputSchema, GoalInputSchema, ImportSessionDraftSchema, LimitSchema, type ContextInput, type GoalInput, type ImportSessionDraft, type PlanExercise } from "./schema";
+import { ContextInputSchema, GoalInputSchema, ImportSessionDraftSchema, LimitSchema, SetEntrySchema, TimeExerciseSchema, type ContextInput, type GoalInput, type ImportSessionDraft, type PlanExercise } from "./schema";
 
 /**
  * The log draft (ADR-032): the coach's reading of what the person logs in the log chat. Nothing is written until the person presses Done.
@@ -23,6 +23,14 @@ const EditId = z.string().trim().min(1).max(100);
 export const DraftEditsSchema = z.object({ goalId: EditId.optional(), limitId: EditId.optional(), noteId: EditId.optional() });
 export type DraftEdits = z.infer<typeof DraftEditsSchema>;
 
+/** A drafted set may give only the weight or only the reps; code fills the other from the person's history (ADR-045 addendum). */
+const DraftSetSchema = SetEntrySchema.partial({ reps: true, kg: true })
+  .extend({ max: z.boolean().default(false) })
+  .refine((s) => s.reps !== undefined || s.kg !== undefined, { message: "a set needs reps or kg" });
+const DraftExerciseSchema = z.union([z.object({ name: z.string().min(1).max(60), measure: z.literal("sets").optional(), sets: z.array(DraftSetSchema).max(12) }), TimeExerciseSchema]);
+/** The gym or activity session of a draft: the import shape, with partial sets allowed. */
+export const DraftSessionSchema = ImportSessionDraftSchema.extend({ exercises: z.array(DraftExerciseSchema).max(15).default([]) });
+
 export const DraftLogArgs = z.object({
   /** The category. Needed in the log chat; any other chat has no entry and so no category. */
   kind: z.string().trim().min(1).max(60).optional(),
@@ -30,7 +38,7 @@ export const DraftLogArgs = z.object({
   color: z.string().trim().max(20).nullish(),
   summary: z.string().trim().min(1).max(120),
   at: IsoMoment.optional(),
-  session: ImportSessionDraftSchema.optional(),
+  session: DraftSessionSchema.optional(),
   goal: GoalInputSchema.optional(),
   limit: LimitDraftSchema.optional(),
   note: ContextInputSchema.optional(),
@@ -55,7 +63,7 @@ export interface StoredLogDraft {
   /** Made outside the log chat: Done writes the parts only, no log entry (ADR-032, step D). Absent on drafts stored before step D: they make an entry. */
   noEntry?: boolean;
   plain?: boolean;
-  /** Names of the exercises code filled with the usual sets because the person gave none (ADR-045). */
+  /** Names of the exercises code filled with usual values: all the sets because the person gave none, or the missing reps or kg of a set (ADR-045). */
   usualSets?: string[];
   appliedAt?: number;
   entryId?: string;

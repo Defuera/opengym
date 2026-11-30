@@ -70,3 +70,32 @@ A draft stores the names of exercises that code filled with usual sets (`usualSe
 - A person who reports sets for an exercise in a different kind (time versus reps) gets the sets in the shape reported (not handled; edge case, unverified in use).
 - A thread opened on one session keeps `openSessionId`. A later open session with another id does not receive the log.
 - Open: whether the owner wants an entry row kept as well. This ADR leaves it out.
+
+## Addendum 2026-11-30: partial sets and repeated sets
+
+Status stays Proposed. Decided by the agent from one real chat (pinned to an open session, after this ADR was deployed). The owner has not confirmed it.
+
+Evidence, as reported in the task brief (stored thread data not read here): the person wrote "35,40,45 And in parallel tricep 15,20,20" (weights, no reps) and "For lats I did 20 reps last set", then "I want everything from this chat to be in this session". The coach said it could not move saved sets into the session and called `draft_log` with no `session` (summary only). Done made a text entry. This ADR never ran. Inferred, not verified: the coach left the session out because a set needed both reps and kg, and because it did not know a draft may repeat earlier sets.
+
+### D. A set may give only reps or only kg
+
+- Schema (verified by reading and by tests): in the `draft_log` argument, a gym set may omit `reps` or `kg`, but not both. A time exercise is unchanged.
+- Plain code fills the missing value in `buildLogDraft` (`fillPartialSets` in `model/ai/jobs/parseLog.ts`), from the person's gym sessions, oldest first, matched by exercise name key (`activityKey`):
+  - Missing reps at set position i: the reps of set i of the latest session that has the exercise with sets. If that session has no set i: the most common reps of the exercise over all sessions (a tie goes to the later one). With no history: 12.
+  - Missing kg: the kg of the last set of the latest session that has the exercise. With no history: 0.
+- Marking: the existing exercise-level `usualSets` mark (the card shows "usual sets" after the sets) is used for an exercise where code filled any value. Set-level marking was not built: the view sends sets as one text per exercise ("3 x 10 · 35 kg"), so a per-set mark needs a view and app change. The label "usual sets" is broader than "usual reps"; inferred to be acceptable, not confirmed by the owner. No app build is needed (the app already renders `usualSets`).
+- Coach prompt: one fact added in the training line: a set may be given with only the weight or only the reps, code fills the other from the person's history and shows it as usual. The exercise shape in the prompt now lists `reps` and `kg` as optional. No behaviour rule.
+
+### E. A report that repeats done sets does not add them twice
+
+- Prompt fact (one sentence): with an open session, a gym session draft may repeat sets reported earlier in this chat; a set the open session holds as done is not added twice.
+- Rule in `reportDone` (`model/openSession.ts`), per exercise, when the exercise has done sets:
+  1. Two sets are the same when reps and kg are equal (a time exercise: minutes equal).
+  2. Match each done set to one reported set (multiset: an equal reported set is used once).
+  3. If every done set has a match: the reported list is the full list of the done sets. The result is the reported list in reported order. A matched set is the existing set (keeps its `at`, `max`, `failed`); an unmatched reported set is a new done set with `at` = now. Not-done planned slots follow, after the first k of them are used up (k = number of new sets), as the old fill rule did.
+  4. If any done set has no match: the old rule (new sets fill the not-done slots in order, the rest follow the last set).
+  5. An exercise with no done set: the old rule.
+- Example: done [45x20], reported [35x12, 40x12, 45x20] gives [35x12 new, 40x12 new, 45x20 old stamp]. Done [45x20], reported [35x12] gives [45x20, 35x12] (old rule).
+- Consequence (inferred): a person who really did two identical sets and reports two once more later gets them merged by the multiset rule only up to the count already done; extra equal sets count as new.
+
+Tests: `tests/partialSets.test.ts` (fill rules, schema, repeat rule), `tests/logChat.test.ts` (weight-only set through Done), `tests/logIntoOpenSession.test.ts` (repeat through Done).

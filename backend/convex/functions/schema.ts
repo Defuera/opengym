@@ -168,6 +168,8 @@ export const openSessionFields = {
   startedAt: v.number(),
   source: v.optional(v.string()),
   planNote: v.optional(v.string()),
+  /** The note the person typed for today when the session was started (ADR-046). Written by the app; the coach reads it. */
+  dayNote: v.optional(v.string()),
   placeId: v.optional(v.string()),
   programId: v.optional(v.string()),
   programWeek: v.optional(v.number()),

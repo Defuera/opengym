@@ -135,11 +135,11 @@ describe("the place of a proposal", () => {
     expect((await get("r1"))!.proposal!.place).toEqual({ placeId: "p-home", name: "Home" });
   });
 
-  it("on the rules fallback (no AI) the same last place is used", async () => {
+  it("with no AI the request fails: no plan and no place are made by code (ADR-046)", async () => {
     await saveSession({ ...setsSession("h1", NOW - 2 * DAY, "Home"), placeId: "p-home" });
     await start("r1", "Home");
     await settle(t);
-    expect(await get("r1")).toMatchObject({ status: "ready", proposal: { plan: { source: "rules" }, place: { placeId: "p-home", name: "Home" } } });
+    expect(await get("r1")).toEqual({ requestId: "r1", status: "failed" });
   });
 
   it("no place when the activity has no session, when its newest session has no place, or when that place is unknown", async () => {
@@ -248,7 +248,7 @@ describe("learn_place", () => {
     await saveSession({ ...setsSession("h1", NOW - DAY, "Home"), placeId: "p-home" });
     await start("r1", "Home", "no bench");
     await settle(t);
-    expect(await get("r1")).toMatchObject({ status: "ready", proposal: { place: { placeId: "p-home" } } });
+    expect(await get("r1")).toMatchObject({ status: "failed" });
     expect((await places())[0]!.text).toBe("Dumbbells");
     expect(await changes()).toHaveLength(1);
   });

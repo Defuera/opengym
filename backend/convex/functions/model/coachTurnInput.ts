@@ -13,6 +13,7 @@ export interface OpenRow {
   type: string;
   focus?: string;
   planNote?: string;
+  dayNote?: string;
   placeId?: string;
   exercises: OpenExercise[];
 }
@@ -55,7 +56,7 @@ export function turnScreen(o: { screen?: string; row: OpenRow | null; exerciseId
   return {
     screen: o.screen ?? "chat",
     openSession: row
-      ? { id: row.id, activity: row.type, ...(row.focus ? { focus: row.focus } : {}), ...(row.planNote ? { planNote: row.planNote } : {}), place: place ? place.name : null, exercises: row.exercises.map(exerciseForPrompt) }
+      ? { id: row.id, activity: row.type, ...(row.focus ? { focus: row.focus } : {}), ...(row.planNote ? { planNote: row.planNote } : {}), ...(row.dayNote?.trim() ? { noteForToday: row.dayNote.trim() } : {}), place: place ? place.name : null, exercises: row.exercises.map(exerciseForPrompt) }
       : null,
     ...(current ? { currentExercise: { id: current.id, name: current.name } } : {}),
     ...(place ? { sessionPlace: { placeId: place.placeId, name: place.name } } : {}),

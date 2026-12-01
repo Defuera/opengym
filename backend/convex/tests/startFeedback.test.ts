@@ -129,7 +129,7 @@ describe("build_session with feedback", () => {
     expect(plain.messages[0]!.content).not.toContain("feedbackFromThePerson");
   });
 
-  it("when the AI fails the request is failed, with no rules plan; a plain request still gets the rules plan", async () => {
+  it("when the AI fails the request is failed, with no plan made by code, also for a plain request (ADR-046)", async () => {
     stubOpenAi(answer("Squat"));
     await first("a", "Home");
     await settle(t);
@@ -139,7 +139,7 @@ describe("build_session with feedback", () => {
     expect(await get("b")).toEqual({ requestId: "b", status: "failed" });
     await first("c", "Home");
     await settle(t);
-    expect(await get("c")).toMatchObject({ status: "ready", proposal: { plan: { source: "rules" } } });
+    expect(await get("c")).toEqual({ requestId: "c", status: "failed" });
   });
 
   it("when the AI answers with nonsense twice the request is failed too", async () => {

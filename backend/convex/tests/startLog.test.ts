@@ -249,27 +249,21 @@ describe("start request", () => {
     await settle(t);
   });
 
-  it("an empty plan from the AI is invalid: one retry, then the plain-code fallback", async () => {
+  it("an empty plan from the AI is invalid: one retry, then the request fails (no plan by code)", async () => {
     const calls = stubOpenAi(() => JSON.stringify({ kind: "gym", type: "Home", plan: { rationale: "r", exercises: [] } }));
     await request("r1", "home workout");
     await settle(t);
     expect(calls.filter((c) => c.job === "build_session")).toHaveLength(2);
-    expect((await getRequest("r1"))!.status).toBe("ready");
+    expect((await getRequest("r1"))!.status).toBe("failed");
   });
 
-  it("AI off: ready at once with the fallback, a session with sets named from the text and an empty plan", async () => {
+  it("AI off: the request fails at once; no session is made by code (ADR-046)", async () => {
     await request("r1", "padel doubles, 60 min, with Sam");
     await settle(t);
-    const r = await getRequest("r1");
-    expect(r).toMatchObject({ requestId: "r1", status: "ready", proposal: { kind: "gym", type: "Padel doubles", plan: { type: "Padel doubles", source: "rules", exercises: [] } } });
-    expect(r!.proposal!.plan!.id).toBe("start:r1");
+    expect(await getRequest("r1")).toEqual({ requestId: "r1", status: "failed" });
   });
 
-  it("the fallback reuses a known name by activityKey", async () => {
-    await save(setsSession("h", NOW - DAY, "Home Workout", "Quick"));
-    await request("r1", "home   workout, 20 min");
-    await settle(t);
-    expect(await getRequest("r1")).toMatchObject({ status: "ready", proposal: { kind: "gym", type: "Home Workout" } });
+  it("nameFromText and the job fallback value reuse a known name by activityKey", async () => {
     expect(nameFromText("  hotel gym, 30 min")).toBe("Hotel gym");
     expect(nameFromText(",abc")).toBe(",abc");
     expect(nameFromText("x".repeat(60))).toHaveLength(40);
@@ -313,26 +307,26 @@ describe("start request", () => {
     expect(plan.exercises[0]!.sets.every((s) => s.kg === 12.5)).toBe(true); // 1.25 x the heaviest logged (10)
   });
 
-  it("a plan with an avoided exercise is retried, then the fallback is stored (ready, empty plan)", async () => {
+  it("a plan with an avoided exercise is retried, then the request fails", async () => {
     await t.mutation(api.commands.limits.save, { token: TOKEN, limit: { limitId: "k", part: "left_knee", title: "Left knee", status: "active", rules: [{ kind: "avoid", text: "No jumps", exercises: ["Squat jump"] }] } });
     const calls = stubOpenAi((job) => (job === "build_session" ? JSON.stringify({ kind: "gym", type: "Home", plan: { rationale: "r", exercises: [{ name: "Squat jump", sets: [{ reps: 10, kg: 0, max: false }] }] } }) : "{}"));
     await request("r1", "home");
     await settle(t);
     expect(calls.filter((c) => c.job === "build_session")).toHaveLength(2);
-    expect(await getRequest("r1")).toMatchObject({ status: "ready", proposal: { type: "Home", plan: { source: "rules", exercises: [] } } });
+    expect(await getRequest("r1")).toMatchObject({ status: "failed" });
   });
 
-  it("a proposal that is not a session with exercises is invalid: retried, then the fallback", async () => {
+  it("a proposal that is not a session with exercises is invalid: retried, then the request fails", async () => {
     const calls = stubOpenAi((job) => (job === "build_session" ? JSON.stringify({ kind: "activity", type: "Run", minutes: 30 }) : "{}"));
     await request("r1", "run 30 min");
     await settle(t);
     expect(calls.filter((c) => c.job === "build_session")).toHaveLength(2);
-    expect(await getRequest("r1")).toMatchObject({ status: "ready", proposal: { kind: "gym", type: "Run 30 min", plan: { source: "rules", exercises: [] } } });
+    expect(await getRequest("r1")).toMatchObject({ status: "failed" });
     vi.unstubAllGlobals();
     stubOpenAi((job) => (job === "build_session" ? JSON.stringify({ kind: "gym", type: "Home" }) : "{}"));
     await request("r2", "home");
     await settle(t);
-    expect(await getRequest("r2")).toMatchObject({ status: "ready", proposal: { kind: "gym", type: "Home", plan: { source: "rules", exercises: [] } } });
+    expect(await getRequest("r2")).toMatchObject({ status: "failed" });
   });
 
   it("a time exercise from the coach is kept in a session of kind gym", async () => {
@@ -343,7 +337,7 @@ describe("start request", () => {
     expect(r).toMatchObject({ status: "ready", proposal: { kind: "gym", type: "Run", plan: { source: "ai", exercises: [{ name: "Easy run", measure: "time" }] } } });
   });
 
-  it("the coach's name is trimmed; a name that is empty or over 40 falls back to the text", async () => {
+  it("the coach's name is trimmed; a name that is empty falls back to the text; one over 40 is invalid", async () => {
     const plan = { rationale: "r", exercises: [{ name: "Squat", sets: [{ reps: 10, kg: 0, max: false }] }] };
     stubOpenAi((job) => (job === "build_session" ? JSON.stringify({ kind: "gym", type: "  Hotel gym  ", plan }) : "{}"));
     await request("r1", "something long");
@@ -358,15 +352,15 @@ describe("start request", () => {
     stubOpenAi((job) => (job === "build_session" ? JSON.stringify({ kind: "gym", type: "a".repeat(41), plan }) : "{}"));
     await request("r3", "boxing, 30 min");
     await settle(t);
-    expect(await getRequest("r3")).toMatchObject({ proposal: { type: "Boxing", plan: { source: "rules" } } });
+    expect(await getRequest("r3")).toMatchObject({ status: "failed" });
   });
 
-  it("AI failure (garbage, a provider error): retried once, then ready with the fallback; never stuck pending", async () => {
+  it("AI failure (garbage, a provider error): retried once, then failed; never stuck pending", async () => {
     const calls = stubOpenAi((job) => (job === "build_session" ? "this is not json" : "{}"));
     await request("r1", "boxing, 30 min");
     await settle(t);
     expect(calls.filter((c) => c.job === "build_session")).toHaveLength(2);
-    expect(await getRequest("r1")).toMatchObject({ status: "ready", proposal: { kind: "gym", type: "Boxing", plan: { source: "rules", exercises: [] } } });
+    expect(await getRequest("r1")).toMatchObject({ status: "failed" });
     vi.unstubAllGlobals();
     vi.stubEnv("AI_PROVIDER", "openai");
     vi.stubEnv("OPENAI_API_KEY", "k");
@@ -374,7 +368,7 @@ describe("start request", () => {
     vi.stubGlobal("fetch", async () => new Response("boom", { status: 500 }));
     await request("r2", "swim");
     await settle(t);
-    expect(await getRequest("r2")).toMatchObject({ status: "ready", proposal: { type: "Swim" } });
+    expect(await getRequest("r2")).toMatchObject({ status: "failed" });
   });
 
   it("an unexpected error marks the request failed; a late result does not change a finished request", async () => {
@@ -444,10 +438,10 @@ describe("start request with a name", () => {
     expect(await getRequest("n3")).toMatchObject({ status: "ready", proposal: { type: "Home", plan: { type: "Home", source: "ai" } } });
   });
 
-  it("the plain-code fallback uses the name as typed (not cut at a comma)", async () => {
+  it("the job fallback value uses the name as typed (not cut at a comma); the request itself fails (ADR-046)", async () => {
     await requestNamed("n4", "Hotel, floor 2", "x");
     await settle(t);
-    expect(await getRequest("n4")).toMatchObject({ status: "ready", proposal: { kind: "gym", type: "Hotel, floor 2", plan: { source: "rules", exercises: [] } } });
+    expect(await getRequest("n4")).toMatchObject({ status: "failed" });
     expect(fallbackProposal({ text: "", name: "home", known: [{ type: "Home", kind: "gym", foci: [] }] })).toMatchObject({ type: "Home" });
   });
 

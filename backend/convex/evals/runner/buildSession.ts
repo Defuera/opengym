@@ -22,7 +22,7 @@ export async function runBuildSession(c: BuildCase, ctx: RunCtx): Promise<CaseOu
     { sessions: p.sessions, goals: p.goals, context: p.context, limits, places, entries: p.entries, now: NOW },
   );
   const r = await runJob(buildSessionJob, input.job, ctx.provider, silent, { timeoutMs: ctx.timeoutMs });
-  const out = startOutcome(r, input);
+  const out = startOutcome(r);
   const base = { job: "build_session" as const, persona: p, limits, placeName: null, place: null, rawType: null, proposal: null };
   const paths: ("ai" | "fallback")[] = [r.path];
   const reasons = r.reason ? [r.reason] : [];

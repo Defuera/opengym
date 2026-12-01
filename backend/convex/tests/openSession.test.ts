@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { api, internal } from "../functions/_generated/api";
 import { mergePlan, type OpenExercise } from "../functions/model/openSession";
+import { turnScreen } from "../functions/model/coachTurnInput";
 import { setup, type T, TOKEN } from "./helpers";
 
 /** ADR-028: the open session is one row; the app writes it; an outside writer changes only what is not done. */
@@ -46,6 +47,18 @@ describe("the open session row", () => {
     const r = await get();
     expect(r).toMatchObject({ rev: 2, updatedBy: "app", session: { id: "b", type: "Gym", exercises: [{ name: "Row" }] } });
     expect(await t.run((c) => c.db.query("openSession").collect())).toHaveLength(1);
+  });
+
+  it("keeps the note of the day and refuses one over 2000 characters (ADR-046)", async () => {
+    await t.mutation(api.commands.openSession.put, { token: TOKEN, session: { ...open("a", [ex("Bike", [false])]), dayNote: "tired knee" } });
+    expect(await get()).toMatchObject({ session: { dayNote: "tired knee" } });
+    await expect(t.mutation(api.commands.openSession.put, { token: TOKEN, session: { ...open("a", []), dayNote: "x".repeat(2001) } })).rejects.toThrow(/dayNote/);
+  });
+
+  it("the coach turn input carries the note of the day only when there is one (ADR-046)", () => {
+    const row = { id: "a", type: "Gym", exercises: [] };
+    expect(turnScreen({ row: { ...row, dayNote: "  knee and back  " }, places: [] }).openSession).toMatchObject({ noteForToday: "knee and back" });
+    expect(turnScreen({ row, places: [] }).openSession).not.toHaveProperty("noteForToday");
   });
 
   it("clear removes only the session with that id", async () => {

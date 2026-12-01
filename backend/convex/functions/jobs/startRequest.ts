@@ -19,8 +19,12 @@ import { buildSessionJob } from "../model/ai/jobs/buildSession";
 import { buildStartInput } from "../model/startInput";
 import { checkedStartProposal, pickPlace, startOutcome } from "../model/startSave";
 
-/** The AI budget for one request. The app gives up after 40 s and opens its own plan; an answer that comes later is offered on the session screen. */
-const BUDGET_MS = 35_000;
+/**
+ * The AI budget for one request (ADR-046): one attempt may take up to 60 s, then one more attempt, 120 s in all. The app waits 130 s
+ * (`startBudget` in plan_store.dart). A convex action may run for minutes; `build_program` already uses 150 s.
+ */
+const BUDGET_MS = 120_000;
+const ATTEMPT_MS = 60_000;
 
 /** Bounded model input for one request, or null when the request is gone or no longer pending. */
 export const input = internalQuery({
@@ -93,9 +97,9 @@ export const build = internalAction({
       if (!input) return;
       // Photos of the entries of the last day go with the request when the provider takes images.
       const images = input.entryImages.length > 0 ? await loadEntryImages(ctx, input.entryImages, !!(await providerFor(ctx, userId))?.supportsImages) : [];
-      const r = await runAiJob(ctx, userId, buildSessionJob, { ...input.job, ...(images.length > 0 ? { images } : {}) }, { timeoutMs: BUDGET_MS });
-      // A feedback request is never answered with the rules plan: it would not respect the feedback. It fails and the app keeps the old proposal.
-      const out = startOutcome(r, input);
+      const r = await runAiJob(ctx, userId, buildSessionJob, { ...input.job, ...(images.length > 0 ? { images } : {}) }, { timeoutMs: BUDGET_MS, attemptMs: ATTEMPT_MS });
+      // No plan is made by code (ADR-046): without the coach's answer the request fails and the app says so.
+      const out = startOutcome(r);
       if (out.failed) {
         await ctx.runMutation(internal.jobs.startRequest.save, { userId, requestId, failed: true });
         return;

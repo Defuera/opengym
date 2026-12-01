@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ConfigError, createProviderFromEnv } from "../functions/model/ai/factory";
-import type { AiProvider } from "../functions/model/ai/provider";
+import { ProviderError, type AiProvider } from "../functions/model/ai/provider";
 import { AnthropicProvider } from "../functions/model/ai/providers/anthropic";
 import { createDeepSeekProvider } from "../functions/model/ai/providers/deepseek";
 import { createOpenAiProvider } from "../functions/model/ai/providers/openai";
@@ -116,6 +116,30 @@ describe("runJob pipeline", () => {
     const r = await runJob(planSessionJob, input, p, silentLogger);
     expect(r).toMatchObject({ path: "ai", value: { rationale: "ok" } });
     expect(p.n).toBe(2);
+  });
+
+  it("with attemptMs a timed out attempt is tried once more inside the total budget (ADR-046)", async () => {
+    const seen: (number | undefined)[] = [];
+    let n = 0;
+    const p: AiProvider = {
+      ...scripted("x"),
+      async complete(req) {
+        seen.push(req.timeoutMs);
+        if (n++ === 0) throw new ProviderError("request timed out after 60000 ms");
+        return '{"rationale":"ok","exercises":[]}';
+      },
+    };
+    const r = await runJob(planSessionJob, input, p, silentLogger, { timeoutMs: 120_000, attemptMs: 60_000 });
+    expect(r.path).toBe("ai");
+    expect(seen).toHaveLength(2);
+    expect(seen.every((x) => x !== undefined && x <= 60_000)).toBe(true);
+  });
+
+  it("without attemptMs a timeout still ends the run at once", async () => {
+    const p = scripted(new ProviderError("request timed out after 35000 ms"));
+    const r = await runJob(planSessionJob, input, p, silentLogger, { timeoutMs: 35_000 });
+    expect(r.path).toBe("fallback");
+    expect(p.n).toBe(1);
   });
 
   it("two invalid answers: fallback after exactly two calls", async () => {

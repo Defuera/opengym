@@ -72,7 +72,10 @@ export interface JobTrace {
 }
 
 export interface RunOptions {
+  /** Total time for the whole run, all attempts. */
   timeoutMs?: number;
+  /** Time for one attempt. With it, an attempt that timed out is tried once more inside `timeoutMs`; without it a timeout ends the run. */
+  attemptMs?: number;
   /** Called once per run, after the outcome is known. An error in it never changes the result. */
   onTrace?(trace: JobTrace): void;
 }
@@ -127,8 +130,9 @@ export async function runJob<I, O>(
   const deadline = opts.timeoutMs ? started + opts.timeoutMs : null;
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    const remaining = deadline ? deadline - Date.now() : undefined;
-    if (remaining !== undefined && remaining <= 0) break;
+    const left = deadline ? deadline - Date.now() : undefined;
+    if (left !== undefined && left <= 0) break;
+    const remaining = left !== undefined && opts.attemptMs ? Math.min(left, opts.attemptMs) : left;
     const attemptStarted = Date.now();
     let raw: string | undefined;
     let reported: Usage | undefined;
@@ -169,7 +173,7 @@ export async function runJob<I, O>(
     } catch (e) {
       lastError = (e as Error).message;
       attempts.push(mark({ ...(raw !== undefined ? { raw } : {}), error: lastError }));
-      if (/timed out/.test(lastError)) break; // no point retrying a timeout inside a budget
+      if (/timed out/.test(lastError) && !opts.attemptMs) break; // no point retrying a timeout inside a budget
     }
     logger.warn(`[ai] job=${job.name} attempt=${attempt + 1} failed: ${lastError}`);
   }

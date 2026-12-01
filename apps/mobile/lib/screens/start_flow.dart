@@ -44,8 +44,8 @@ void openPrepared(NavigatorState nav, AppDeps d,
 }
 
 /// An empty session (no plan) named [activity].
-void openEmpty(NavigatorState nav, AppDeps d, {String activity = gymType, StartFallback? fallback}) {
-  d.store.begin(activity: activity, prepared: <Exercise>[]);
+void openEmpty(NavigatorState nav, AppDeps d, {String activity = gymType, StartFallback? fallback, String? note}) {
+  d.store.begin(activity: activity, prepared: <Exercise>[], dayNote: note);
   nav.push(_route(_session(d, fallback: fallback)));
 }
 
@@ -63,12 +63,12 @@ void openLogForm(NavigatorState nav, AppDeps d, String activity) {
 ///
 /// [requestId] is the request that made [p]. With it the session screen offers
 /// the coach's late plan, when there is one.
-void openProposal(NavigatorState nav, AppDeps d, StartProposal p, {String? requestId}) {
+void openProposal(NavigatorState nav, AppDeps d, StartProposal p, {String? requestId, String? note}) {
   if (p.kind == 'activity') {
     openLogForm(nav, d, p.type);
     return;
   }
-  _beginProposal(d, p);
+  _beginProposal(d, p, note: note);
   nav.push(_route(SessionScreen(store: d.store, deps: d, rebuild: rebuildFor(d, requestId: requestId))));
 }
 
@@ -87,7 +87,7 @@ void openProgram(NavigatorState nav, AppDeps d, String programId) {
 
 /// Starts the session of [p]. A proposal that the coach built from a program
 /// carries the program link; [program] is the link to keep when it has none.
-void _beginProposal(AppDeps d, StartProposal p, {ProgramLink? program}) {
+void _beginProposal(AppDeps d, StartProposal p, {ProgramLink? program, String? note}) {
   final Plan? plan = p.plan;
   final String rationale = (plan?.rationale ?? '').isEmpty ? p.reason : plan!.rationale;
   d.store.begin(
@@ -97,6 +97,7 @@ void _beginProposal(AppDeps d, StartProposal p, {ProgramLink? program}) {
     rationale: rationale,
     placeId: p.place?.id,
     program: p.program ?? program,
+    dayNote: note,
   );
   final PlaceRef? place = p.place;
   if (place != null) {
@@ -113,7 +114,7 @@ bool _replaceProposal(AppDeps d, StartProposal p) {
   // A rebuilt proposal with no place keeps the place the person has now.
   final String? keep = d.store.active?.placeId;
   // The program link of a program session survives the replace.
-  _beginProposal(d, p, program: d.store.active?.program);
+  _beginProposal(d, p, program: d.store.active?.program, note: d.store.active?.dayNote);
   if (p.place == null) {
     d.store.setActivePlace(keep);
   }

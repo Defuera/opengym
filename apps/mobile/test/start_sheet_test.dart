@@ -118,7 +118,8 @@ void main() {
     final (FakeConvexClient fake, AppDeps d) = await openHome(t);
     await openStart(t);
     await pickAndStart(t, 'Gym', note: '  left hand is sore ');
-    expect(find.text('Preparing…'), findsOneWidget);
+    expect(find.textContaining('Preparing'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('loader-line')), findsOneWidget);
     expect(find.text('Start empty now'), findsOneWidget);
     expect(fake.startNames.single, 'Gym');
     expect(fake.startSent.single.$2, 'left hand is sore');
@@ -129,6 +130,7 @@ void main() {
     expect(d.store.active!.focus, 'Legs');
     expect(d.store.active!.exercises.single.name, 'Squat');
     expect(d.store.active!.planNote, 'Legs are due');
+    expect(d.store.active!.dayNote, 'left hand is sore');
     expect(find.text('Legs are due'), findsNothing); // the rationale is one tap away
     await t.tap(find.byKey(const ValueKey<String>('why-icon')));
     await t.pumpAndSettle();
@@ -155,87 +157,88 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('failed request: the rules plan of that activity opens', (WidgetTester t) async {
+  Finder tryAgain() => find.byKey(const ValueKey<String>('coach-try-again'));
+  Finder startEmpty() => find.byKey(const ValueKey<String>('coach-start-empty'));
+
+  testWidgets('failed request: no session is made; Try again and Start an empty session are offered (ADR-046)',
+      (WidgetTester t) async {
     final (FakeConvexClient fake, AppDeps d) = await openHome(t);
     await openStart(t);
-    await pickAndStart(t, 'Home');
+    await pickAndStart(t, 'Home', note: 'knee');
     fake.answerStart(StartRequest(requestId: fake.lastStartId, status: 'failed'));
     await t.pumpAndSettle();
-    expect(find.byType(SessionScreen), findsOneWidget);
-    expect(d.store.active!.type, 'Home');
-    expect(d.store.active!.focus, 'Quick');
-    expect(d.store.active!.exercises.map((Exercise e) => e.name), <String>['Press-up', 'Squat']);
+    expect(find.text('The coach did not answer. No session was made.'), findsOneWidget);
+    expect(tryAgain(), findsOneWidget);
+    expect(startEmpty(), findsOneWidget);
+    expect(d.store.active, isNull);
+    expect(find.byType(SessionScreen), findsNothing);
   });
 
-  testWidgets('no answer in 40 s: the rules plan opens with a notice', (WidgetTester t) async {
+  testWidgets('Try again sends the same activity and note again', (WidgetTester t) async {
+    final (FakeConvexClient fake, AppDeps d) = await openHome(t);
+    await openStart(t);
+    await pickAndStart(t, 'Home', note: 'knee');
+    fake.answerStart(StartRequest(requestId: fake.lastStartId, status: 'failed'));
+    await t.pumpAndSettle();
+    await t.tap(tryAgain());
+    await t.pump();
+    expect(fake.startNames, <String?>['Home', 'Home']);
+    expect(fake.startSent.map((r) => r.$2).toList(), <String?>['knee', 'knee']);
+    fake.answerStart(StartRequest(requestId: fake.lastStartId, status: 'ready', proposal: _legs));
+    await t.pumpAndSettle();
+    expect(d.store.active!.exercises.single.name, 'Squat');
+  });
+
+  testWidgets('Start an empty session after a failure opens an empty one with the note kept', (WidgetTester t) async {
+    final (FakeConvexClient fake, AppDeps d) = await openHome(t);
+    await openStart(t);
+    await pickAndStart(t, 'Home', note: 'knee');
+    fake.answerStart(StartRequest(requestId: fake.lastStartId, status: 'failed'));
+    await t.pumpAndSettle();
+    await t.tap(startEmpty());
+    await t.pumpAndSettle();
+    expect(d.store.active!.type, 'Home');
+    expect(d.store.active!.exercises, isEmpty);
+    expect(d.store.active!.dayNote, 'knee');
+  });
+
+  testWidgets('the app waits for the 120 s of the server: still waiting at 100 s, failed message at 130 s',
+      (WidgetTester t) async {
     final (FakeConvexClient _, AppDeps d) = await openHome(t);
     await openStart(t);
     await pickAndStart(t, 'Home');
-    await t.pump(const Duration(seconds: 39));
-    expect(find.text('Preparing…'), findsOneWidget);
-    await t.pump(const Duration(seconds: 2));
+    await t.pump(const Duration(seconds: 100));
+    expect(find.text('This takes longer than expected. Still working.'), findsOneWidget);
+    expect(d.store.active, isNull);
+    await t.pump(const Duration(seconds: 31));
     await t.pumpAndSettle();
-    expect(d.store.active!.type, 'Home');
-    expect(d.store.active!.exercises, isNotEmpty);
-    expect(find.text('The coach did not answer in time. This is your last Quick session.'), findsOneWidget);
+    expect(find.text('The coach did not answer. No session was made.'), findsOneWidget);
+    expect(d.store.active, isNull);
   });
 
-  testWidgets('an answer after 40 s is offered, and a tap takes it', (WidgetTester t) async {
-    final (FakeConvexClient fake, AppDeps d) = await openHome(t);
-    await openStart(t);
-    await pickAndStart(t, 'Home', note: '2 hours session');
-    await t.pump(const Duration(seconds: 41));
-    await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey<String>('use-coach-plan')), findsNothing);
-    fake.answerStart(StartRequest(
-        requestId: fake.lastStartId,
-        status: 'ready',
-        proposal: const StartProposal(
-            kind: 'gym',
-            type: 'Home',
-            focus: 'Legs',
-            plan: Plan(id: 'x', focus: 'Legs', createdAt: 1, source: 'ai', rationale: 'Long day', exercises: <PlanExercise>[
-              PlanExercise(name: 'Wall Sit', sets: <PlanSet>[PlanSet(reps: 8, kg: 0)]),
-            ]))));
-    await t.pumpAndSettle();
-    expect(d.store.active!.exercises.map((Exercise e) => e.name), <String>['Press-up', 'Squat']); // not swapped by itself
-    expect(find.text('The plan of the coach is ready.'), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey<String>('use-coach-plan')));
-    await t.pumpAndSettle();
-    expect(d.store.active!.exercises.single.name, 'Wall Sit');
-    expect(find.byKey(const ValueKey<String>('use-coach-plan')), findsNothing);
-    expect(find.textContaining('did not answer in time'), findsNothing);
-  });
-
-  testWidgets('request error: the rules plan opens', (WidgetTester t) async {
+  testWidgets('request error: the failure message, no session', (WidgetTester t) async {
     final (FakeConvexClient fake, AppDeps d) = await openHome(t);
     fake.failNext = const ConvexCallException('nope');
     await openStart(t);
     await pickAndStart(t, 'Gym');
     await t.pumpAndSettle();
-    expect(d.store.active!.type, 'Gym');
-    expect(d.store.active!.focus, 'Upper');
+    expect(find.text('The coach did not answer. No session was made.'), findsOneWidget);
+    expect(d.store.active, isNull);
   });
 
-  testWidgets('offline: no request, the rules plan opens at once', (WidgetTester t) async {
+  testWidgets('offline: no request; the plain message offers an empty session', (WidgetTester t) async {
     final (FakeConvexClient fake, AppDeps d) = await openHome(t, connected: false);
     await openStart(t);
     await pickAndStart(t, 'Home', note: 'quick');
     await t.pumpAndSettle();
     expect(fake.startSent, isEmpty);
-    expect(d.store.active!.type, 'Home');
-    expect(d.store.active!.exercises.map((Exercise e) => e.name), <String>['Press-up', 'Squat']);
-    expect(d.outbox.length, 0);
-  });
-
-  testWidgets('a type with sets and no past session starts empty when the request fails', (WidgetTester t) async {
-    final (FakeConvexClient fake, AppDeps d) = await openHome(t, sessions: <Session>[setsSession('Hotel gym', 'Upper', 5, <String>[])]);
-    await openStart(t);
-    await pickAndStart(t, 'Hotel gym');
-    fake.answerStart(StartRequest(requestId: fake.lastStartId, status: 'failed'));
+    expect(find.text('You are offline. No session was made.'), findsOneWidget);
+    expect(d.store.active, isNull);
+    await t.tap(startEmpty());
     await t.pumpAndSettle();
-    expect(d.store.active!.type, 'Hotel gym');
+    expect(d.store.active!.type, 'Home');
     expect(d.store.active!.exercises, isEmpty);
+    expect(d.outbox.length, 0);
   });
 
   testWidgets('Start empty now skips the wait; a late answer opens nothing', (WidgetTester t) async {
@@ -311,7 +314,7 @@ void main() {
       await t.pump();
       await t.tap(find.text('Start'));
       await t.pump();
-      expect(find.text('Preparing…'), findsOneWidget);
+      expect(find.textContaining('Preparing'), findsOneWidget);
       expect(fake.startNames.single, isNull);
       expect(fake.startSent.single.$2, 'i want a quick home session');
       fake.answerStart(StartRequest(requestId: fake.lastStartId, status: 'ready', proposal: _legs));
@@ -321,7 +324,7 @@ void main() {
       expect(find.byType(ActivityLogForm), findsNothing);
     });
 
-    testWidgets('offline: no request, an empty session named from the text before the first comma',
+    testWidgets('offline: no request, the plain message; an empty session is named from the text before the first comma',
         (WidgetTester t) async {
       final (FakeConvexClient fake, AppDeps d) = await openHome(t, connected: false);
       await openStart(t);
@@ -331,11 +334,14 @@ void main() {
       await t.tap(find.text('Start'));
       await t.pumpAndSettle();
       expect(fake.startSent, isEmpty);
+      expect(d.store.active, isNull);
+      await t.tap(startEmpty());
+      await t.pumpAndSettle();
       expect(d.store.active!.type, 'Hotel gym');
       expect(d.store.active!.exercises, isEmpty);
     });
 
-    testWidgets('a failed request opens an empty session named from the text', (WidgetTester t) async {
+    testWidgets('a failed request then Start an empty session: named from the text', (WidgetTester t) async {
       final (FakeConvexClient fake, AppDeps d) = await openHome(t);
       await openStart(t);
       await openOther(t);
@@ -344,6 +350,8 @@ void main() {
       await t.tap(find.text('Start'));
       await t.pump();
       fake.answerStart(StartRequest(requestId: fake.lastStartId, status: 'failed'));
+      await t.pumpAndSettle();
+      await t.tap(startEmpty());
       await t.pumpAndSettle();
       expect(d.store.active!.type, 'Wing sup');
       expect(d.store.active!.exercises, isEmpty);

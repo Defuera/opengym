@@ -283,6 +283,7 @@ class Session {
     this.source = 'app',
     this.importId,
     this.planNote,
+    this.dayNote,
     this.parse,
     this.placeId,
     this.program,
@@ -314,6 +315,10 @@ class Session {
 
   /// Rationale of the plan this session started from (local only).
   String? planNote;
+
+  /// The note the person typed for today when he started (ADR-046). Sent with
+  /// the open session so the coach can read it; never saved on a finished session.
+  String? dayNote;
 
   /// Set only on a session logged as one text (ADR-018): 'pending' until the
   /// server has read the text into minutes, distance, exercises, then 'done'
@@ -364,6 +369,9 @@ class Session {
     }
     if (planNote != null) {
       m['planNote'] = planNote;
+    }
+    if (dayNote != null && dayNote!.trim().isNotEmpty) {
+      m['dayNote'] = dayNote!.trim().length > 2000 ? dayNote!.trim().substring(0, 2000) : dayNote!.trim();
     }
     if (parse != null) {
       m['parse'] = parse;
@@ -470,6 +478,7 @@ class Session {
       source: j['source'] == 'import' ? 'import' : 'app',
       importId: j['importId'] is String ? j['importId'] as String : null,
       planNote: j['planNote'] is String ? j['planNote'] as String : null,
+      dayNote: j['dayNote'] is String ? j['dayNote'] as String : null,
       parse: const <String>['pending', 'done', 'failed'].contains(j['parse'])
           ? j['parse'] as String
           : null,

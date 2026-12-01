@@ -3,12 +3,11 @@ import 'package:flutter/material.dart';
 import '../activity_log.dart';
 import '../app/deps.dart';
 import '../models.dart';
-import '../planner.dart';
 import '../stores/start_draft.dart';
 import '../stores/start_run.dart';
 import '../theme.dart';
 import '../widgets/new_kind_row.dart';
-import '../widgets/preparing_card.dart';
+import '../widgets/coach_loader.dart';
 import '../widgets/proposal_row.dart';
 import '../widgets/sheet_link.dart';
 import '../widgets/start_details.dart';
@@ -46,6 +45,11 @@ class _StartSheetState extends State<StartSheet> {
   StartDraft get _draft => widget.draft;
   StartRun? _run;
   String _typed = '';
+  String? _name;
+  String? _text;
+
+  /// Why no session was made (the coach did not answer, or offline); null while none failed.
+  String? _failed;
   bool _more = false;
 
   @override
@@ -55,34 +59,18 @@ class _StartSheetState extends State<StartSheet> {
   }
 
   /// An empty session. [name] is used as it is (the draft limits it to 40).
-  void _empty([String name = gymType, StartFallback? fallback]) {
+  /// The person adds the exercises by hand; it is not a generated plan.
+  void _empty([String name = gymType, String? note]) {
     _run?.cancel();
     widget.nav.pop();
-    openEmpty(widget.nav, widget.deps, activity: name, fallback: fallback);
-  }
-
-  /// The plain-code plan for [name]: the focus due in the log, then the last
-  /// session of that focus. Used offline and when the request fails.
-  void _rules(String name, [StartFallback? fallback]) {
-    _run?.cancel();
-    final List<FocusRank> rot = focusRotation(widget.deps.store.sessions, activity: name);
-    final String? focus = rot.isEmpty ? null : rot.first.focus;
-    widget.nav.pop();
-    openPrepared(widget.nav, widget.deps,
-        activity: name,
-        focus: focus,
-        local: true,
-        fallback: fallback == null || focus == null
-            ? fallback
-            : StartFallback(
-                notice: '${fallback.notice} This is your last $focus session.', note: fallback.note, late: fallback.late));
+    openEmpty(widget.nav, widget.deps, activity: name, note: note);
   }
 
   Future<void> _start() async {
     final String t = _draft.type;
     final String note = _draft.note.text.trim();
     if (t.isNotEmpty) {
-      await _request(name: t, text: note.isEmpty ? null : note, fallback: t, rules: true);
+      await _request(name: t, text: note.isEmpty ? null : note, fallback: t);
     }
   }
 
@@ -94,24 +82,26 @@ class _StartSheetState extends State<StartSheet> {
     }
   }
 
-  /// Sends one start request and opens the proposal. Offline or on failure the
-  /// session of [fallback] opens: with [rules] the plain-code plan of that
-  /// activity, otherwise an empty session.
-  Future<void> _request({String? name, String? text, required String fallback, bool rules = false}) async {
+  /// Sends one start request and opens the proposal. When the coach does not
+  /// answer, or the phone is offline, no session is made by code (ADR-046): the
+  /// sheet says so and offers "Try again" and "Start an empty session".
+  Future<void> _request({String? name, String? text, required String fallback}) async {
     if (_run != null) {
       return;
     }
-    void plain([StartFallback? why]) => rules ? _rules(fallback, why) : _empty(fallback, why);
-    // A request is not a fact and never waits in the outbox: offline, go on.
+    _name = name;
+    _text = text;
+    _typed = fallback;
+    // A request is not a fact and never waits in the outbox: offline, say so.
     if (!widget.deps.connection.connected) {
-      plain();
+      setState(() => _failed = 'You are offline. No session was made.');
       return;
     }
     final StartRun run = widget.deps.plans.requestStart(name: name, text: text);
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _run = run;
-      _typed = fallback;
+      _failed = null;
     });
     widget.onPreparing(true);
     final StartProposal? p = await run.result;
@@ -119,20 +109,16 @@ class _StartSheetState extends State<StartSheet> {
       return;
     }
     if (p == null) {
-      // The person must see that this is not the coach's plan. A run that gave
-      // up keeps waiting: the session screen offers a late answer.
-      if (run.gaveUp) {
+      run.cancel();
+      widget.onPreparing(false);
+      setState(() {
         _run = null;
-      }
-      plain(StartFallback(
-        notice: run.gaveUp ? 'The coach did not answer in time.' : 'The coach could not build a session.',
-        note: text,
-        late: run.gaveUp ? run : null,
-      ));
+        _failed = 'The coach did not answer. No session was made.';
+      });
       return;
     }
     widget.nav.pop();
-    openProposal(widget.nav, widget.deps, p, requestId: run.requestId);
+    openProposal(widget.nav, widget.deps, p, requestId: run.requestId, note: text);
   }
 
   @override
@@ -142,14 +128,21 @@ class _StartSheetState extends State<StartSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          PreparingCard(
-            title: 'Preparing…',
-            message: 'The coach shapes a session for "$_typed". It opens when ready.',
+          CoachLoader(
+            title: 'Preparing "$_typed"',
             actionLabel: 'Start empty now',
-            onAction: () => _empty(_typed),
+            onAction: () => _empty(_typed, _text),
           ),
           const SizedBox(height: 8),
         ],
+      );
+    }
+    final String? failed = _failed;
+    if (failed != null) {
+      return CoachFailedCard(
+        message: failed,
+        onRetry: () => _request(name: _name, text: _text, fallback: _typed),
+        onEmpty: () => _empty(_typed, _text),
       );
     }
     return ListenableBuilder(

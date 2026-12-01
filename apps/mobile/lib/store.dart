@@ -170,6 +170,7 @@ class AppStore extends ChangeNotifier {
         ..exercises = remote.exercises
         ..focus = remote.focus
         ..planNote = remote.planNote
+        ..dayNote = remote.dayNote ?? a.dayNote
         ..placeId = remote.placeId;
     } else {
       active = remote;
@@ -247,6 +248,7 @@ class AppStore extends ChangeNotifier {
     String? rationale,
     String? placeId,
     ProgramLink? program,
+    String? dayNote,
   }) {
     // An open session with no done set holds nothing the user logged: a new
     // start replaces it. With a done set it is resumed, so work is never lost.
@@ -260,6 +262,7 @@ class AppStore extends ChangeNotifier {
         startedAt: DateTime.now().millisecondsSinceEpoch,
         exercises: prepared ?? planFor(sessions, name, focus),
         planNote: (rationale == null || rationale.isEmpty) ? null : rationale,
+        dayNote: (dayNote == null || dayNote.trim().isEmpty) ? null : dayNote.trim(),
         placeId: placeId,
         program: program,
       );

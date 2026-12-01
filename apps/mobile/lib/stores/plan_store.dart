@@ -11,7 +11,7 @@ class PlanStore extends ChangeNotifier {
   PlanStore({
     required ConvexClient client,
     this.planBudget = const Duration(seconds: 3),
-    this.startBudget = const Duration(seconds: 40),
+    this.startBudget = const Duration(seconds: 130),
   }) : _client = client;
 
   final ConvexClient _client;
@@ -19,7 +19,8 @@ class PlanStore extends ChangeNotifier {
   /// How long "start a session" waits for the plan of a focus.
   final Duration planBudget;
 
-  /// How long a typed "something new" request may take before the app gives up.
+  /// How long a start request may take before the app gives up. The server
+  /// has 120 s (two attempts of 60 s at most, ADR-046) and then fails the request.
   final Duration startBudget;
 
   /// The plan for [activity] (null: Gym) and [focus] (null: the server's

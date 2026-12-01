@@ -5,6 +5,10 @@ import '../data/countdown_signal.dart';
 import '../data/screen_awake.dart';
 import '../data/timer_cues.dart';
 
+/// The seconds of the "get ready" lead-in before a timed set starts: 3, 2, 1.
+/// Owner's request, 2026-12-01: "Let's add a 3 seconds countdown."
+const int getReadySeconds = 3;
+
 /// The countdown of one time entry in a running session. One at a time.
 ///
 /// It is wall-clock based: it keeps the end time and shows `end - now`. The
@@ -21,6 +25,7 @@ class CountdownStore extends ChangeNotifier {
     this.cues = const NoTimerCues(),
     this.awake = const NoScreenAwake(),
     this.refresh = const Duration(milliseconds: 200),
+    this.getReady = const Duration(seconds: getReadySeconds),
   }) : _now = now ?? DateTime.now;
 
   /// The sound at the end time: a notification planned while the countdown runs.
@@ -42,6 +47,10 @@ class CountdownStore extends ChangeNotifier {
   /// How often the display refreshes while the countdown runs.
   final Duration refresh;
 
+  /// The lead-in before the time runs. Zero: the time starts at once.
+  final Duration getReady;
+  DateTime? _leadEnd;
+
   Object? _entry;
   double _minutes = 0;
   DateTime? _end;
@@ -59,6 +68,18 @@ class CountdownStore extends ChangeNotifier {
   double get startMinutes => _minutes;
   bool get active => _entry != null;
   bool get paused => _paused;
+
+  /// The lead-in runs: the time has not started and nothing is recorded yet.
+  bool get inGetReady => _entry != null && _leadEnd != null;
+
+  /// The number shown in the lead-in (3, 2, 1); 0 when no lead-in runs.
+  int get getReadyLeft {
+    if (!inGetReady) {
+      return 0;
+    }
+    final int s = _seconds(_leadEnd!.difference(_now()));
+    return s < 1 ? 1 : (s > getReadySeconds ? getReadySeconds : s);
+  }
   bool isFor(Object entry) => identical(_entry, entry);
 
   /// Time left; zero when none is active.
@@ -66,7 +87,7 @@ class CountdownStore extends ChangeNotifier {
     if (_entry == null) {
       return Duration.zero;
     }
-    if (_paused) {
+    if (_paused || _leadEnd != null) {
       return _left;
     }
     final Duration d = _end!.difference(_now());
@@ -80,16 +101,29 @@ class CountdownStore extends ChangeNotifier {
     _entry = entry;
     _minutes = minutes;
     _left = Duration(milliseconds: (minutes * 60000).round());
-    _end = _now().add(_left);
     _paused = false;
     _onDone = onDone;
     _title = title;
-    _shownSeconds = _seconds(_left);
     _timer = Timer.periodic(refresh, (Timer _) => tick());
-    _plan();
-    cues.start();
+    if (getReady > Duration.zero) {
+      // Lead-in: the time, the end signal and the start tone wait for the go.
+      _leadEnd = _now().add(getReady);
+      _end = null;
+      _shownSeconds = getReadyLeft;
+    } else {
+      _begin();
+    }
     _syncAwake();
     notifyListeners();
+  }
+
+  /// The go: the time runs from now, as it did before the lead-in existed.
+  void _begin() {
+    _leadEnd = null;
+    _end = _now().add(_left);
+    _shownSeconds = _seconds(_left);
+    _plan();
+    cues.start();
   }
 
   /// A session screen ([owner]) is in front (true) or was left or went to the
@@ -102,6 +136,10 @@ class CountdownStore extends ChangeNotifier {
       _viewers.add(owner);
     } else {
       _viewers.remove(owner);
+      if (inGetReady) {
+        cancel(); // nobody watches: do not start a timer in the dark
+        return;
+      }
     }
     _syncAwake();
   }
@@ -118,7 +156,7 @@ class CountdownStore extends ChangeNotifier {
   }
 
   void pause() {
-    if (_entry == null || _paused) {
+    if (_entry == null || _paused || _leadEnd != null) {
       return;
     }
     _left = remaining;
@@ -130,7 +168,7 @@ class CountdownStore extends ChangeNotifier {
   }
 
   void resume() {
-    if (_entry == null || !_paused) {
+    if (_entry == null || !_paused || _leadEnd != null) {
       return;
     }
     _end = _now().add(_left);
@@ -147,7 +185,9 @@ class CountdownStore extends ChangeNotifier {
     if (_entry == null) {
       return;
     }
-    _unplan();
+    if (_leadEnd == null) {
+      _unplan();
+    }
     _clear();
     notifyListeners();
   }
@@ -156,6 +196,19 @@ class CountdownStore extends ChangeNotifier {
   /// the display when the shown second changed. Also call it on app resume.
   void tick() {
     if (_entry == null || _paused) {
+      return;
+    }
+    if (_leadEnd != null) {
+      if (_now().isBefore(_leadEnd!)) {
+        final int n = getReadyLeft;
+        if (n != _shownSeconds) {
+          _shownSeconds = n;
+          notifyListeners();
+        }
+        return;
+      }
+      _begin();
+      notifyListeners();
       return;
     }
     final Duration left = remaining;
@@ -190,6 +243,7 @@ class CountdownStore extends ChangeNotifier {
     _stopTimer();
     _entry = null;
     _end = null;
+    _leadEnd = null;
     _onDone = null;
     _paused = false;
     _left = Duration.zero;

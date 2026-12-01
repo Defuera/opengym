@@ -204,6 +204,9 @@ class AppStore extends ChangeNotifier {
   }
 
   void _select(int i) {
+    if (countdown.inGetReady) {
+      countdown.cancel(); // another exercise: no lead-in nobody watches
+    }
     curEx = i < 0 ? 0 : i;
     curSet = firstOpen(currentExercise);
     _leftOnId = currentExercise?.id;
@@ -656,6 +659,9 @@ class AppStore extends ChangeNotifier {
   // ---------- sets ----------
 
   void pickSet(int i) {
+    if (countdown.inGetReady) {
+      countdown.cancel();
+    }
     curSet = i;
     notifyListeners();
   }

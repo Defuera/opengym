@@ -154,6 +154,7 @@ class SessionPanel extends StatelessWidget {
             checkPrefix: 'set-check-${store.curEx}',
             countdownIndex: cdIndex,
             remaining: cd.remaining,
+            getReady: cdIndex == null ? 0 : cd.getReadyLeft,
             paused: cd.paused,
             onStart: () => store.startCountdown(store.curSet),
             onPauseResume: () => cd.paused ? cd.resume() : cd.pause(),

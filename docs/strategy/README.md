@@ -61,3 +61,4 @@ This directory holds the Architecture Decision Records (ADRs) for Gym Days (Open
 | [044](044-coach-talks-like-a-coach.md) | The Coach Talks Like a Coach, Not Like a Form | Accepted (replaces one rule of 032; narrows 022) |
 | [045](045-report-goes-into-open-session.md) | What the Person Reports During an Open Session Goes Into That Session | Proposed |
 | [046](046-no-session-made-by-code.md) | No Session Is Made by Code; the Coach Gets 120 Seconds and a Real Retry | Rule Accepted (owner), details Proposed (supersedes the fallback of 004 for sessions) |
+| [047](047-get-ready-before-a-timed-set.md) | A 3-Second Get-Ready Countdown Before a Timed Set | Countdown Accepted (owner), details Proposed |

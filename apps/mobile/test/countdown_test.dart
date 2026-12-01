@@ -43,7 +43,7 @@ void main() {
       clock = _Clock();
       cues = FakeTimerCues();
       done = 0;
-      cd = CountdownStore(now: clock.call, cues: cues);
+      cd = CountdownStore(getReady: Duration.zero, now: clock.call, cues: cues);
     });
     tearDown(() => cd.dispose());
 
@@ -141,7 +141,7 @@ void main() {
       sig = FakeCountdownSignal();
       store = AppStore(
         InMemorySessionRepository(),
-        countdown: CountdownStore(now: clock.call, signal: sig),
+        countdown: CountdownStore(getReady: Duration.zero, now: clock.call, signal: sig),
       );
       await store.load();
       first = SetEntry.time(2);
@@ -216,7 +216,7 @@ void main() {
 
     test('permission denied: the countdown still works', () {
       final FakeCountdownSignal denied = FakeCountdownSignal(granted: false);
-      final CountdownStore cd = CountdownStore(now: clock.call, signal: denied);
+      final CountdownStore cd = CountdownStore(getReady: Duration.zero, now: clock.call, signal: denied);
       int done = 0;
       cd.start(Object(), 1, () => done++, title: 'Bike');
       clock.add(const Duration(minutes: 1));
@@ -227,7 +227,7 @@ void main() {
 
     test('a failing plugin never breaks the countdown', () async {
       final CountdownStore cd =
-          CountdownStore(now: clock.call, signal: FakeCountdownSignal(fail: true));
+          CountdownStore(getReady: Duration.zero, now: clock.call, signal: FakeCountdownSignal(fail: true));
       int done = 0;
       cd.start(Object(), 1, () => done++, title: 'Bike');
       cd.pause();
@@ -246,7 +246,7 @@ void main() {
 
     setUp(() async {
       clock = _Clock();
-      store = AppStore(InMemorySessionRepository(), countdown: CountdownStore(now: clock.call));
+      store = AppStore(InMemorySessionRepository(), countdown: CountdownStore(getReady: Duration.zero, now: clock.call));
       await store.load();
       first = SetEntry.time(2);
       store.begin(prepared: <Exercise>[
@@ -333,7 +333,7 @@ void main() {
 
     Future<void> open(WidgetTester t, List<Exercise> prepared) async {
       clock = _Clock();
-      store = AppStore(InMemorySessionRepository(), countdown: CountdownStore(now: clock.call));
+      store = AppStore(InMemorySessionRepository(), countdown: CountdownStore(getReady: Duration.zero, now: clock.call));
       await store.load();
       store.begin(prepared: prepared);
       await t.pumpWidget(MaterialApp(

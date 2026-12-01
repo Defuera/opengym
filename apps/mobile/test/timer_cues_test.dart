@@ -20,7 +20,7 @@ void main() {
     clock = _Clock();
     cues = FakeTimerCues();
     awake = FakeScreenAwake();
-    cd = CountdownStore(now: clock.call, cues: cues, awake: awake);
+    cd = CountdownStore(getReady: Duration.zero, now: clock.call, cues: cues, awake: awake);
   });
   tearDown(() => cd.dispose());
 
@@ -70,7 +70,7 @@ void main() {
     });
 
     test('nothing after dispose', () {
-      final CountdownStore other = CountdownStore(now: clock.call, cues: cues, awake: awake);
+      final CountdownStore other = CountdownStore(getReady: Duration.zero, now: clock.call, cues: cues, awake: awake);
       other.start(Object(), 0.5, () {});
       other.dispose();
       cues.calls.clear();
@@ -123,7 +123,7 @@ void main() {
       cd.dispose();
       expect(awake.on, isFalse);
       // The shared tearDown disposes again: harmless.
-      cd = CountdownStore(now: clock.call, cues: cues, awake: awake);
+      cd = CountdownStore(getReady: Duration.zero, now: clock.call, cues: cues, awake: awake);
     });
 
     test('a replaced countdown keeps the lock without a gap', () {

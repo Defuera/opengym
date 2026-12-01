@@ -57,6 +57,7 @@ class TimeList extends StatelessWidget {
     this.countdownIndex,
     this.remaining = Duration.zero,
     this.paused = false,
+    this.getReady = 0,
     this.onStart,
     this.onPauseResume,
     this.onReset,
@@ -85,6 +86,9 @@ class TimeList extends StatelessWidget {
   final Duration remaining;
   final bool paused;
 
+  /// The lead-in number (3, 2, 1) of the entry with the active countdown; 0: no lead-in.
+  final int getReady;
+
   /// Starts a countdown for the selected entry. Null: no Start button.
   final VoidCallback? onStart;
   final VoidCallback? onPauseResume;
@@ -112,6 +116,7 @@ class TimeList extends StatelessWidget {
             onDistanceChanged: onDistanceChanged,
             countdown: countdownIndex == i ? remaining : null,
             paused: paused,
+            getReady: countdownIndex == i ? getReady : 0,
             onStart: x.done ? null : onStart,
             onPauseResume: onPauseResume,
             onReset: onReset,
@@ -240,6 +245,7 @@ class TimeEditorCard extends StatefulWidget {
     this.checkKey,
     this.countdown,
     this.paused = false,
+    this.getReady = 0,
     this.onStart,
     this.onPauseResume,
     this.onReset,
@@ -265,6 +271,10 @@ class TimeEditorCard extends StatefulWidget {
   /// While set, the steppers are hidden.
   final Duration? countdown;
   final bool paused;
+
+  /// The lead-in number (3, 2, 1) shown before the time runs; 0: no lead-in.
+  /// While it is above 0 the card shows it with "Cancel" (calls [onReset]).
+  final int getReady;
 
   /// "Start" shows when this is set (and no countdown is active).
   final VoidCallback? onStart;
@@ -300,6 +310,16 @@ class _TimeEditorCardState extends State<TimeEditorCard> {
     final double? minutes = text == null ? null : parseTimeEntry(text);
     if (minutes != null) {
       widget.onMinutesSet?.call(minutes);
+    }
+  }
+
+  @override
+  void didUpdateWidget(TimeEditorCard old) {
+    super.didUpdateWidget(old);
+    if (widget.getReady > 0 && widget.getReady != old.getReady) {
+      HapticFeedback.lightImpact(); // a tick on each number
+    } else if (widget.getReady == 0 && old.getReady > 0 && widget.countdown != null) {
+      HapticFeedback.mediumImpact(); // the go
     }
   }
 
@@ -343,7 +363,9 @@ class _TimeEditorCardState extends State<TimeEditorCard> {
             ],
           ),
           const SizedBox(height: 6),
-          if (widget.countdown != null)
+          if (widget.countdown != null && widget.getReady > 0)
+            ..._getReady(widget.getReady)
+          else if (widget.countdown != null)
             ..._countdown(widget.countdown!)
           else ...<Widget>[
             NumberStepper(
@@ -413,6 +435,23 @@ class _TimeEditorCardState extends State<TimeEditorCard> {
         ],
       ),
     );
+  }
+
+  /// The lead-in: a big 3, 2, 1 where the running time shows, and Cancel.
+  List<Widget> _getReady(int n) {
+    return <Widget>[
+      const SizedBox(height: 4),
+      Text('Get ready', key: const ValueKey<String>('get-ready-label'), style: OG.muted(size: 14, weight: FontWeight.w700)),
+      Text('$n', key: const ValueKey<String>('get-ready-number'), style: OG.display(72, color: OG.accent)),
+      const SizedBox(height: 8),
+      OgButton(
+        key: const ValueKey<String>('get-ready-cancel'),
+        variant: OgVariant.accent,
+        minHeight: 48,
+        onPressed: widget.onReset,
+        child: Text('Cancel', style: OG.display(18, color: OG.white)),
+      ),
+    ];
   }
 
   List<Widget> _countdown(Duration left) {

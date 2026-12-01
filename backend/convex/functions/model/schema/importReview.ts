@@ -23,7 +23,7 @@ export const ReviewQuestionSchema = z.object({
   answers: z.array(z.object({ id: z.string().min(1).max(20), label: z.string().min(1).max(24) })).min(2).max(4),
 });
 
-export const REVIEW_MESSAGE_MAX = 500;
+export const REVIEW_MESSAGE_MAX = 600;
 
 /**
  * A review as stored. A NEW review (ADR-041) has `message` and maybe `question`. An OLD one has `summary` and `changes`

@@ -74,3 +74,21 @@ describe("the review shape", () => {
     expect(finalizeReview({ message: "Good." })).toEqual({ message: "Good." });
   });
 });
+
+describe("review_session with the chat of the session", () => {
+  const a = gym("a", T - 3 * DAY, "Ski prep", 30);
+  const b = gym("b", T, "Legs", 35);
+  const chat = [{ who: "person" as const, text: "Can feel it a bit on step down. Started on the 2nd set of 15 reps" }, { who: "coach" as const, text: "Skip the leg press.", changed: ["Removed Leg Press"] }];
+  it("carries sessionChat right after facts, and its numbers are allowed", () => {
+    const input = buildReviewInput([a, b], b, [], { goals, context, sessionChat: chat });
+    expect(Object.keys(reviewData(input)).slice(0, 2)).toEqual(["facts", "sessionChat"]);
+    expect(reviewData(input).sessionChat).toEqual(chat);
+    expect(reviewSessionJob.check!({ message: "You felt it from set 2, at 15 reps." }, input)).toBeNull();
+    expect(reviewSessionJob.check!({ message: "You did 99 reps." }, input)).toMatch(/number 99/);
+  });
+  it("leaves the field out with no chat, and the prompt names sessionChat", () => {
+    expect("sessionChat" in reviewData(buildReviewInput([a, b], b, [], { goals, context, sessionChat: [] }))).toBe(false);
+    expect("sessionChat" in reviewData(buildReviewInput([a, b], b))).toBe(false);
+    expect(reviewSessionJob.build(buildReviewInput([a, b], b)).system).toContain("sessionChat is what the person told you");
+  });
+});

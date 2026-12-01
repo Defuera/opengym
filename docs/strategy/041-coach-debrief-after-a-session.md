@@ -89,3 +89,15 @@ The design above is our inference from these findings and from the owner's words
 
 - Whether the debrief question may be skipped on days with nothing to ask (the prompt allows it; the owner expects a question most days).
 - How long a debrief answer counts for the next plan (14 days now).
+
+## Addendum 2026-12-01: the debrief reads the chat of the session
+
+The owner read a live debrief and asked: "Please check the last summary. What do you think about it, especially given the notes that I gave during the session?" and then "improve the prompt for the summary."
+
+Finding (read from the live trace): the review job got facts, goals, notes and limits, but not the chat of the session. The person had told the coach "Can feel it a bit on step down. Started to feel on second set of 15 reps"; the coach advised skipping the leg press and the wall sits; the person did both anyway. The debrief mentioned none of it and said "wow, that's a big jump", a phrase the prompt itself contained.
+
+Change:
+
+- The input of `review_session` gets `sessionChat`, right after `facts`: the messages of every thread with `openSessionId` equal to the session id (not the debrief thread), oldest first, as `{ who, text, changed? }`. Bounds: the last 40 messages, about 6000 characters, one text at most 1200 characters. Omitted when there is no chat. The number check allows the numbers of the chat.
+- The prompt starts from the chat (a reported feeling, the advice, what the person then did), asks for the person's own words for a feeling, and no longer contains "wow, that's a big jump". The message is 2 to 5 short sentences, at most 600 characters (was 2 to 4, 450 in the prompt, 500 in the schema).
+- Status: the prompt change was asked by the owner. The wording is by the reviewer and is Proposed. In a replay on the real session three times with the chat, all three debriefs named the knee note, the leg press against the advice and the wall sits (replay by the requester, not repeated here).

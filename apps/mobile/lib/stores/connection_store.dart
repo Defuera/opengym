@@ -34,6 +34,7 @@ class ConnectionStore extends ChangeNotifier {
     required SwitchableConvexClient client,
     this.connectTimeout = const Duration(seconds: 10),
     this.recheckDelay = const Duration(seconds: 4),
+    this.connectWait = const Duration(seconds: 20),
   })  : _repo = settings,
         _client = client;
 
@@ -44,6 +45,9 @@ class ConnectionStore extends ChangeNotifier {
   /// How long to wait before the access check is tried again after it failed
   /// while the socket itself is open.
   final Duration recheckDelay;
+
+  /// How long [waitConnected] waits when the caller gives no time.
+  final Duration connectWait;
 
   Settings settings = const Settings();
   ConnState state = ConnState.notConfigured;
@@ -200,6 +204,48 @@ class ConnectionStore extends ChangeNotifier {
       unawaited(_verify(_gen));
     }
   }
+
+  /// For an action the person waits on (a coach request): true as soon as the
+  /// link is connected, false when it is not after [timeout] (default
+  /// [connectWait]) or at once when waiting cannot help. Waiting cannot help
+  /// when nothing is set up, the address is bad or the server refused the
+  /// token: only the person can change that. A state of connecting, offline
+  /// is waited out, because it is often only the link opening or coming back
+  /// (app just opened, phone just woke, network just changed), and a wrong
+  /// "offline" costs the person a session. A nudge (recheck) is sent first.
+  Future<bool> waitConnected({Duration? timeout}) {
+    if (connected) {
+      return Future<bool>.value(true);
+    }
+    if (_cannotRecover) {
+      return Future<bool>.value(false);
+    }
+    recheck();
+    final Completer<bool> done = Completer<bool>();
+    late final VoidCallback check;
+    Timer? limit;
+    void finish(bool ok) {
+      if (!done.isCompleted) {
+        limit?.cancel();
+        removeListener(check);
+        done.complete(ok);
+      }
+    }
+
+    check = () {
+      if (connected) {
+        finish(true);
+      } else if (_cannotRecover) {
+        finish(false);
+      }
+    };
+    addListener(check);
+    limit = Timer(timeout ?? connectWait, () => finish(false));
+    return done.future;
+  }
+
+  bool get _cannotRecover =>
+      state == ConnState.notConfigured || state == ConnState.badUrl || state == ConnState.unauthorized;
 
   void _set(ConnState s, String? message) {
     state = s;

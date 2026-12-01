@@ -151,4 +151,38 @@ void main() {
     expect(c.state, ConnState.connected);
     c.dispose();
   });
+
+  group('waitConnected', () {
+    ConnectionStore make2() => ConnectionStore(
+          settings: InMemorySettingsRepository(),
+          client: SwitchableConvexClient((String url, String token) => FakeConvexClient()),
+        );
+
+    test('true at once when connected', () async {
+      final ConnectionStore c = make2()..state = ConnState.connected;
+      expect(await c.waitConnected(), isTrue);
+    });
+
+    test('true when the link comes up during the wait', () async {
+      final ConnectionStore c = make2()..state = ConnState.connecting;
+      final Future<bool> r = c.waitConnected(timeout: const Duration(seconds: 5));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      c.state = ConnState.connected;
+      // ignore: invalid_use_of_protected_member
+      c.notifyListeners();
+      expect(await r, isTrue);
+    });
+
+    test('false after the wait when still offline', () async {
+      final ConnectionStore c = make2()..state = ConnState.offline;
+      expect(await c.waitConnected(timeout: const Duration(milliseconds: 50)), isFalse);
+    });
+
+    test('false at once for notConfigured, badUrl and unauthorized', () async {
+      for (final ConnState s in <ConnState>[ConnState.notConfigured, ConnState.badUrl, ConnState.unauthorized]) {
+        final ConnectionStore c = make2()..state = s;
+        expect(await c.waitConnected(timeout: const Duration(seconds: 30)), isFalse, reason: '$s');
+      }
+    });
+  });
 }

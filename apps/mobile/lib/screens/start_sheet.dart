@@ -44,6 +44,9 @@ class StartSheet extends StatefulWidget {
 class _StartSheetState extends State<StartSheet> {
   StartDraft get _draft => widget.draft;
   StartRun? _run;
+
+  /// The loader shows while the link is waited for (no request sent yet).
+  bool _waiting = false;
   String _typed = '';
   String? _name;
   String? _text;
@@ -61,6 +64,7 @@ class _StartSheetState extends State<StartSheet> {
   /// An empty session. [name] is used as it is (the draft limits it to 40).
   /// The person adds the exercises by hand; it is not a generated plan.
   void _empty([String name = gymType, String? note]) {
+    _waiting = false;
     _run?.cancel();
     widget.nav.pop();
     openEmpty(widget.nav, widget.deps, activity: name, note: note);
@@ -86,24 +90,45 @@ class _StartSheetState extends State<StartSheet> {
   /// answer, or the phone is offline, no session is made by code (ADR-046): the
   /// sheet says so and offers "Try again" and "Start an empty session".
   Future<void> _request({String? name, String? text, required String fallback}) async {
-    if (_run != null) {
+    if (_run != null || _waiting) {
       return;
     }
     _name = name;
     _text = text;
     _typed = fallback;
-    // A request is not a fact and never waits in the outbox: offline, say so.
-    if (!widget.deps.connection.connected) {
-      setState(() => _failed = 'You are offline. No session was made.');
-      return;
-    }
-    final StartRun run = widget.deps.plans.requestStart(name: name, text: text);
+    // A request is not a fact and never waits in the outbox. "Not connected
+    // right now" is often only the link opening or coming back, so the loader
+    // shows at once and the link is waited for (ADR-046, addendum 2026-12-01).
+    // Only a link that is still down after the wait is offline.
+    final StartRun? run = widget.deps.connection.connected ? widget.deps.plans.requestStart(name: name, text: text) : null;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _run = run;
+      _waiting = run == null;
       _failed = null;
     });
     widget.onPreparing(true);
+    if (run == null) {
+      final bool up = await widget.deps.connection.waitConnected();
+      if (!mounted || !_waiting) {
+        return; // "Start empty now" was pressed during the wait
+      }
+      if (!up) {
+        widget.onPreparing(false);
+        setState(() {
+          _waiting = false;
+          _failed = 'You are offline. No session was made.';
+        });
+        return;
+      }
+      _waiting = false;
+      return _send(widget.deps.plans.requestStart(name: name, text: text), text);
+    }
+    return _send(run, text);
+  }
+
+  Future<void> _send(StartRun run, String? text) async {
+    setState(() => _run = run);
     final StartProposal? p = await run.result;
     if (!mounted) {
       return;
@@ -123,7 +148,7 @@ class _StartSheetState extends State<StartSheet> {
 
   @override
   Widget build(BuildContext context) {
-    if (_run != null) {
+    if (_run != null || _waiting) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

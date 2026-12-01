@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opengym/widgets/composer_bar.dart';
 import 'package:opengym/app/deps.dart';
 import 'package:opengym/data/convex_client.dart';
+import 'package:opengym/stores/connection_store.dart';
 import 'package:opengym/activity_log.dart';
 import 'package:opengym/models.dart';
 import 'package:opengym/screens/activity_log_form.dart';
@@ -226,10 +227,58 @@ void main() {
     expect(d.store.active, isNull);
   });
 
+  group('link not up when Start is pressed', () {
+    testWidgets('the loader shows at once; the request goes out when the link comes up', (WidgetTester t) async {
+      final (FakeConvexClient fake, AppDeps d) = await openHome(t, connected: false);
+      d.connection.state = ConnState.connecting;
+      await openStart(t);
+      await pickAndStart(t, 'Gym');
+      await t.pump(const Duration(seconds: 3));
+      expect(find.text('Preparing "Gym"'), findsOneWidget);
+      expect(fake.startSent, isEmpty);
+      d.connection.state = ConnState.connected;
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      d.connection.notifyListeners();
+      await t.pump();
+      expect(fake.startSent, hasLength(1));
+      expect(find.text('You are offline. No session was made.'), findsNothing);
+      fake.answerStart(StartRequest(requestId: fake.lastStartId, status: 'ready', proposal: _legs));
+      await t.pumpAndSettle();
+      expect(find.byType(SessionScreen), findsOneWidget);
+    });
+
+    testWidgets('a link still down after the wait fails with the offline choices', (WidgetTester t) async {
+      final (FakeConvexClient fake, AppDeps d) = await openHome(t, connected: false);
+      d.connection.state = ConnState.offline;
+      await openStart(t);
+      await pickAndStart(t, 'Gym');
+      await t.pump(const Duration(seconds: 19));
+      expect(find.text('Preparing "Gym"'), findsOneWidget);
+      await t.pump(const Duration(seconds: 2));
+      await t.pumpAndSettle();
+      expect(fake.startSent, isEmpty);
+      expect(find.text('You are offline. No session was made.'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(startEmpty(), findsOneWidget);
+    });
+
+    testWidgets('not configured fails at once, with no wait', (WidgetTester t) async {
+      final (FakeConvexClient fake, AppDeps d) = await openHome(t, connected: false);
+      d.connection.state = ConnState.notConfigured;
+      await openStart(t);
+      await pickAndStart(t, 'Gym');
+      await t.pump();
+      await t.pump();
+      expect(fake.startSent, isEmpty);
+      expect(find.text('You are offline. No session was made.'), findsOneWidget);
+    });
+  });
+
   testWidgets('offline: no request; the plain message offers an empty session', (WidgetTester t) async {
     final (FakeConvexClient fake, AppDeps d) = await openHome(t, connected: false);
     await openStart(t);
     await pickAndStart(t, 'Home', note: 'quick');
+    await t.pump(const Duration(seconds: 21)); // the link wait ends
     await t.pumpAndSettle();
     expect(fake.startSent, isEmpty);
     expect(find.text('You are offline. No session was made.'), findsOneWidget);
@@ -332,6 +381,7 @@ void main() {
       await t.enterText(field(), 'hotel gym, 30 min');
       await t.pump();
       await t.tap(find.text('Start'));
+      await t.pump(const Duration(seconds: 21)); // the link wait ends
       await t.pumpAndSettle();
       expect(fake.startSent, isEmpty);
       expect(d.store.active, isNull);

@@ -52,3 +52,25 @@ This supersedes the plain-code fallback of ADR-004 for session building only.
 - The wait can be up to 120 s. The loader says so after 20 s.
 - Bet (the product rule asks for one): the metric is the share of start requests that end `failed`; before: unknown here (two of the last four calls fell back in the reported trace); expected: lower, because the limit is 120 s and a timeout is retried; read date: 2026-12-15 from `aiCalls` and the start request rows. This is not measured yet.
 - Not run: an app build on a phone and a live call.
+
+## Addendum 2026-12-01: wait for the link before "offline" (Proposed, decided by the agent)
+
+Problem (owner's words): every time he starts a session it goes straight to the program session and the coach is not tried.
+
+Verified by reading the code:
+
+- `StartSheet._request` ended at once when `ConnectionStore.connected` was false. `connected` is true only for `ConnState.connected`, so it was false while the link was connecting, or after a drop (state `offline`).
+- The server saw no start request and no `build_session` call at 17:21:01 (owner's report from the server log, not re-read by me).
+
+Inferred, not verified: the link was still connecting at 17:21:01 (app just opened, phone just woke or network just changed). A chat turn reached the server at 17:21:35.
+
+Decision:
+
+1. A not connected link does not end a start request. The sheet shows the coach loader at once, calls `ConnectionStore.waitConnected()` and sends the request when the link is connected. The wait is `connectWait`, 20 s. After it the sheet says "You are offline. No session was made." with "Try again" and "Start an empty session". "Start empty now" still works during the wait.
+2. Per state: `notConfigured`, `badUrl` and `unauthorized` fail at once, because only the person can fix them. `connecting` and `offline` are waited out. A state of `offline` is not reliable: the store sets it on a 10 s connect timer and on a socket event while the socket may reopen, and a wrong "offline" costs the person a session. A real offline costs 20 s of loader, with the empty-session button in view.
+3. `waitConnected` first calls `recheck()` (it checks again when the socket is open). The store has no call that reopens a closed socket; that is not added.
+4. The same wait is used by the coach chat store where the person waits for the answer: new chat, agree a proposal, voice to text, retry of a failed reply. It is not used for sending a chat message (the outbox takes it, ADR-037) or for sets and the outbox.
+
+Not changed (listed): rename and delete thread, decline proposal (one tap, the person sees the error at once); `openPrepared` (dead code); the review and "why" background calls in `session_screen.dart` (they run again when the link changes); screens that only grey out a control while not connected.
+
+Not run: a build on a phone and a live call. Tests: fake link that connects after a delay, stays down, and `notConfigured`.

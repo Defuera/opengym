@@ -75,8 +75,13 @@ class _Outgoing {
 /// text and the files are kept. Reading the thread, voice and the proposal
 /// buttons still need a connection.
 class CoachStore extends ChangeNotifier {
-  CoachStore({required ConvexClient client, required bool Function() isConnected, Outbox? outbox})
-      : _client = client,
+  CoachStore({
+    required ConvexClient client,
+    required bool Function() isConnected,
+    Outbox? outbox,
+    Future<bool> Function()? waitConnected,
+  })  : _client = client,
+        _waitConnected = waitConnected,
         _isConnected = isConnected,
         _outbox = outbox ??
             Outbox(
@@ -151,6 +156,20 @@ class CoachStore extends ChangeNotifier {
   StreamSubscription<List<ContextItem>>? _ctxSub;
 
   bool get connected => _isConnected();
+
+  final Future<bool> Function()? _waitConnected;
+
+  /// True when the link is up, or comes up within the short wait of the
+  /// connection store. Used only where the person waits for the answer (a new
+  /// chat, agreeing a proposal, a voice note, a retry); a link that is only
+  /// opening must not end the action. Without a waiter it is [connected].
+  Future<bool> _ready() async {
+    if (connected) {
+      return true;
+    }
+    final Future<bool> Function()? w = _waitConnected;
+    return w != null && await w() && connected;
+  }
 
   List<UploadItem> get attachments => <UploadItem>[for (final _Attachment p in _pending) p.item];
 
@@ -481,7 +500,7 @@ class CoachStore extends ChangeNotifier {
   /// Creates a thread and returns its id. The list updates through the
   /// subscription. No title: the backend names it after the first message.
   Future<String?> createThread([String? title]) async {
-    if (!connected) {
+    if (!await _ready()) {
       error = chatOfflineMessage;
       notifyListeners();
       return null;
@@ -614,7 +633,7 @@ class CoachStore extends ChangeNotifier {
   /// The person agrees with a proposal of this chat. Returns the program id,
   /// or null with [error] set.
   Future<String?> acceptProposal(String proposalId) async {
-    if (!connected) {
+    if (!await _ready()) {
       error = chatOfflineMessage;
       notifyListeners();
       return null;
@@ -786,7 +805,7 @@ class CoachStore extends ChangeNotifier {
   /// local file is deleted. On failure the recording stays, so the same call
   /// can be made again. It never throws.
   Future<TranscriptResult> transcribeVoice(UploadItem audio) async {
-    if (!connected) {
+    if (!await _ready()) {
       return const TranscriptResult.failed('Offline. The recording is kept. Press Try again when the connection is back.');
     }
     try {
@@ -829,7 +848,7 @@ class CoachStore extends ChangeNotifier {
     if (sending) {
       return;
     }
-    if (!connected) {
+    if (!await _ready()) {
       error = chatOfflineMessage;
       notifyListeners();
       return;
@@ -857,7 +876,7 @@ class CoachStore extends ChangeNotifier {
   /// Sends the last user message of a thread whose coach reply failed again,
   /// with the same message id (an unsent message has [retryMessage]).
   Future<void> retry() async {
-    if (!connected) {
+    if (!await _ready()) {
       error = chatOfflineMessage;
       notifyListeners();
       return;

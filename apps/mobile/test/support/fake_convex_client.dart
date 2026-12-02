@@ -333,6 +333,162 @@ class FakeConvexClient implements ConvexClient {
     _command('requestExerciseArt:${names.join('|')}');
   }
 
+  // ---------- exercise library and my exercises ----------
+
+  /// Every exercise row the server holds for the person, merged and archived ones too.
+  /// [watchMyExercises] hides those, as `queries/userExercises:list` does.
+  final Live<List<MyExercise>> myExercises = Live<List<MyExercise>>(<MyExercise>[]);
+
+  /// The library rows a `pick` can name, by exercise id.
+  final Map<String, LibraryExercise> library = <String, LibraryExercise>{};
+
+  /// What [defineExercise] answers. A failure is thrown when [defineError] is set (it stays set until cleared).
+  ExerciseProposal? defineResult;
+  Object? defineError;
+
+  /// When set, [defineExercise] waits for it (a slow coach call).
+  Completer<void>? defineGate;
+
+  MyExercise? _exerciseOf(String id) {
+    for (final MyExercise e in myExercises.value ?? <MyExercise>[]) {
+      if (e.userExerciseId == id) {
+        return e;
+      }
+    }
+    return null;
+  }
+
+  void _setExercise(String id, MyExercise Function(MyExercise e) change) {
+    final List<MyExercise> next = <MyExercise>[
+      for (final MyExercise e in myExercises.value ?? <MyExercise>[]) e.userExerciseId == id ? change(e) : e,
+    ];
+    myExercises.set(next);
+  }
+
+  static MyExercise _copy(
+    MyExercise e, {
+    String? myName,
+    String? Function()? myNote,
+    String? understanding,
+    LibraryExercise? exercise,
+    MyExerciseArt? art,
+    List<ExerciseRef>? merged,
+    String? Function()? mergedInto,
+    bool? archived,
+  }) =>
+      MyExercise(
+        userExerciseId: e.userExerciseId,
+        myName: myName ?? e.myName,
+        myNote: myNote == null ? e.myNote : myNote(),
+        understanding: understanding ?? e.understanding,
+        exercise: exercise ?? e.exercise,
+        timesLogged: e.timesLogged,
+        lastDone: e.lastDone,
+        art: art ?? e.art,
+        possiblySameAs: e.possiblySameAs,
+        merged: merged ?? e.merged,
+        mergedInto: mergedInto == null ? e.mergedInto : mergedInto(),
+        archived: archived ?? e.archived,
+      );
+
+  @override
+  Stream<List<MyExercise>> watchMyExercises() => myExercises.stream().map((List<MyExercise> l) =>
+      <MyExercise>[for (final MyExercise e in l) if (e.mergedInto == null && !e.archived) e]);
+
+  @override
+  Stream<MyExercise?> watchMyExercise({String? userExerciseId, String? name}) => myExercises.stream().map((List<MyExercise> l) {
+        MyExercise? found;
+        for (final MyExercise e in l) {
+          if (userExerciseId != null ? e.userExerciseId == userExerciseId : exerciseArtKey(e.myName) == exerciseArtKey(name ?? '')) {
+            found = e;
+          }
+        }
+        final String? into = found?.mergedInto;
+        return into == null ? found : _exerciseOf(into);
+      });
+
+  @override
+  Future<void> ensureExercise(String name) async {
+    _command('ensureExercise:$name');
+    final String key = exerciseArtKey(name);
+    final List<MyExercise> now = myExercises.value ?? <MyExercise>[];
+    if (now.every((MyExercise e) => exerciseArtKey(e.myName) != key)) {
+      myExercises.set(<MyExercise>[...now, MyExercise(userExerciseId: 'ux:$key', myName: name.trim())]);
+    }
+  }
+
+  @override
+  Future<void> renameExercise(String userExerciseId, String myName) async {
+    _command('renameExercise:$userExerciseId:$myName');
+    _setExercise(userExerciseId, (MyExercise e) => _copy(e, myName: myName.trim()));
+  }
+
+  @override
+  Future<void> setExerciseNote(String userExerciseId, String note) async {
+    _command('setExerciseNote:$userExerciseId:$note');
+    _setExercise(userExerciseId, (MyExercise e) => _copy(e, myNote: () => note.trim().isEmpty ? null : note.trim()));
+  }
+
+  @override
+  Future<void> confirmExercise(String userExerciseId) async {
+    _command('confirmExercise:$userExerciseId');
+    _setExercise(userExerciseId, (MyExercise e) => _copy(e, understanding: 'person'));
+  }
+
+  @override
+  Future<void> correctExercise(String userExerciseId, {String? pickId, ExerciseMake? make}) async {
+    _command(pickId != null ? 'correctExercise:$userExerciseId:pick:$pickId' : 'correctExercise:$userExerciseId:make:${make!.name}|${make.movement}');
+    final LibraryExercise lib = pickId != null
+        ? (library[pickId] ?? LibraryExercise(exerciseId: pickId, name: pickId))
+        : LibraryExercise(exerciseId: 'my:new', name: make!.name, movement: make.movement, private: true, rev: 2);
+    _setExercise(
+      userExerciseId,
+      (MyExercise e) => _copy(e, understanding: 'person', exercise: lib, art: MyExerciseArt(status: 'pending', url: e.art.url)),
+    );
+  }
+
+  @override
+  Future<void> mergeExercise(String userExerciseId, String into) async {
+    _command('mergeExercise:$userExerciseId:$into');
+    final MyExercise? a = _exerciseOf(userExerciseId);
+    if (a == null) {
+      return;
+    }
+    _setExercise(into, (MyExercise e) => _copy(e, merged: <ExerciseRef>[...e.merged, ExerciseRef(userExerciseId: a.userExerciseId, myName: a.myName)]));
+    _setExercise(userExerciseId, (MyExercise e) => _copy(e, mergedInto: () => into));
+  }
+
+  @override
+  Future<void> unmergeExercise(String userExerciseId) async {
+    _command('unmergeExercise:$userExerciseId');
+    final String? into = _exerciseOf(userExerciseId)?.mergedInto;
+    if (into != null) {
+      _setExercise(into, (MyExercise e) => _copy(e, merged: <ExerciseRef>[for (final ExerciseRef r in e.merged) if (r.userExerciseId != userExerciseId) r]));
+    }
+    _setExercise(userExerciseId, (MyExercise e) => _copy(e, mergedInto: () => null));
+  }
+
+  @override
+  Future<void> archiveExercise(String userExerciseId, {bool archived = true}) async {
+    _command('archiveExercise:$userExerciseId:$archived');
+    _setExercise(userExerciseId, (MyExercise e) => _copy(e, archived: archived));
+  }
+
+  @override
+  Future<ExerciseProposal> defineExercise({
+    required String userExerciseId,
+    required String words,
+    List<String> fileIds = const <String>[],
+  }) async {
+    _command('defineExercise:$userExerciseId:$words:${fileIds.join('|')}');
+    await defineGate?.future;
+    final Object? err = defineError;
+    if (err != null) {
+      throw err;
+    }
+    return defineResult ?? const ExerciseProposal(candidates: <ExerciseCandidate>[], make: ExerciseMake(name: '', movement: ''));
+  }
+
   @override
   Stream<List<Place>> watchPlaces() => placesError == null ? places.stream() : Stream<List<Place>>.error(placesError!);
 

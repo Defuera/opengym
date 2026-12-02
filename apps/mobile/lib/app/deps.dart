@@ -14,6 +14,7 @@ import '../stores/context_store.dart';
 import '../stores/dashboard_store.dart';
 import '../stores/entries_store.dart';
 import '../stores/exercise_art_store.dart';
+import '../stores/exercise_store.dart';
 import '../stores/goals_store.dart';
 import '../stores/import_store.dart';
 import '../stores/places_store.dart';
@@ -46,6 +47,7 @@ class AppDeps {
     required this.places,
     required this.art,
     required this.programs,
+    required this.exercises,
   });
 
   /// The gateway, for screens that follow one record (the session recap).
@@ -85,5 +87,8 @@ class AppDeps {
 
   /// The programs of the person (live, read only).
   final ProgramStore programs;
+
+  /// The person's own exercises: names, notes, what the coach understands (ADR-048).
+  final ExerciseStore exercises;
 
 }

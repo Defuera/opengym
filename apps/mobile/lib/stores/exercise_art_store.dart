@@ -86,6 +86,9 @@ class ExerciseArtStore extends ChangeNotifier {
   /// The URL of the ready picture of [name], else null.
   String? urlFor(String name) => _urls[exerciseArtKey(name)];
 
+  /// The image at [url] (a picture of a library exercise, from `queries/userExercises`).
+  ImageProvider imageForUrl(String url) => _imageFor(url);
+
   /// The image of [name] when ready, else null.
   ImageProvider? imageFor(String name) {
     final String? u = urlFor(name);

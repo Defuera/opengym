@@ -30,6 +30,7 @@ import '../stores/entries_store.dart';
 import '../stores/goals_store.dart';
 import '../stores/import_store.dart';
 import '../stores/exercise_art_store.dart';
+import '../stores/exercise_store.dart';
 import '../stores/places_store.dart';
 import '../stores/plan_store.dart';
 import '../stores/program_store.dart';
@@ -79,10 +80,16 @@ Future<AppDeps> compose() async {
   // The open session: saved on the phone first, then kept the same on the server (ADR-028).
   final OpenSessionSync openSession =
       OpenSessionSync(client: client, store: store, isConnected: () => connection.connected);
+  final ExerciseStore exercises = ExerciseStore(
+    client: client,
+    isConnected: () => connection.connected,
+    waitConnected: connection.waitConnected,
+  );
   connection.onConnected = () {
     unawaited(outbox.flush());
     unawaited(openSession.flush());
     unawaited(trackerSync.sync());
+    exercises.retryPending();
   };
 
   final DashboardStore dashboard = DashboardStore(client: client);
@@ -172,6 +179,7 @@ Future<AppDeps> compose() async {
     places: places,
     art: art,
     programs: programs,
+    exercises: exercises,
   );
 
   // Do not wait for the network: the app opens straight away.

@@ -63,6 +63,35 @@ abstract class ConvexClient {
   /// The art state of each name, same order (`queries/exerciseArt:get`).
   Stream<List<ExerciseArt>> watchExerciseArt(List<String> names);
 
+  // ---------- exercise library and my exercises (ADR-048) ----------
+
+  /// The person's exercises, last done first (`queries/userExercises:list`).
+  Stream<List<MyExercise>> watchMyExercises();
+
+  /// One exercise by id or by a logged name; null when there is none (`queries/userExercises:get`).
+  Stream<MyExercise?> watchMyExercise({String? userExerciseId, String? name});
+
+  /// Makes the person's exercise for a new [name]. Idempotent.
+  Future<void> ensureExercise(String name);
+  Future<void> renameExercise(String userExerciseId, String myName);
+  Future<void> setExerciseNote(String userExerciseId, String note);
+
+  /// "Right": the person confirms what the coach understood.
+  Future<void> confirmExercise(String userExerciseId);
+
+  /// "This is not what I do": exactly one of [pickId] and [make].
+  Future<void> correctExercise(String userExerciseId, {String? pickId, ExerciseMake? make});
+  Future<void> mergeExercise(String userExerciseId, String into);
+  Future<void> unmergeExercise(String userExerciseId);
+  Future<void> archiveExercise(String userExerciseId, {bool archived = true});
+
+  /// Asks the coach what the person's words mean. A coach call: it can take a while. Saves nothing.
+  Future<ExerciseProposal> defineExercise({
+    required String userExerciseId,
+    required String words,
+    List<String> fileIds = const <String>[],
+  });
+
   /// Asks the server to make art for these names (1 to 12). Idempotent.
   Future<void> requestExerciseArt(List<String> names);
   /// The stored plan for [activity] (null: Gym) and [focus]; a null focus asks
@@ -361,6 +390,74 @@ class DartvexConvexClient implements ConvexClient {
   @override
   Future<void> requestExerciseArt(List<String> names) =>
       _mutate('commands/exerciseArt:request', <String, dynamic>{'names': names});
+
+  @override
+  Stream<List<MyExercise>> watchMyExercises() =>
+      _watch('queries/userExercises:list', const <String, dynamic>{}, decodeMyExercises);
+
+  @override
+  Stream<MyExercise?> watchMyExercise({String? userExerciseId, String? name}) => _watch(
+        'queries/userExercises:get',
+        <String, dynamic>{
+          if (userExerciseId != null) 'userExerciseId': userExerciseId else 'name': name,
+        },
+        decodeMyExerciseOrNull,
+      );
+
+  @override
+  Future<void> ensureExercise(String name) =>
+      _mutate('commands/userExercises:ensure', <String, dynamic>{'name': name});
+
+  @override
+  Future<void> renameExercise(String userExerciseId, String myName) => _mutate(
+      'commands/userExercises:rename', <String, dynamic>{'userExerciseId': userExerciseId, 'myName': myName});
+
+  @override
+  Future<void> setExerciseNote(String userExerciseId, String note) => _mutate(
+      'commands/userExercises:setNote', <String, dynamic>{'userExerciseId': userExerciseId, 'note': note});
+
+  @override
+  Future<void> confirmExercise(String userExerciseId) =>
+      _mutate('commands/userExercises:confirm', <String, dynamic>{'userExerciseId': userExerciseId});
+
+  @override
+  Future<void> correctExercise(String userExerciseId, {String? pickId, ExerciseMake? make}) =>
+      _mutate('commands/userExercises:correct', <String, dynamic>{
+        'userExerciseId': userExerciseId,
+        if (pickId != null) 'pick': <String, dynamic>{'exerciseId': pickId} else 'make': make!.toArgs(),
+      });
+
+  @override
+  Future<void> mergeExercise(String userExerciseId, String into) => _mutate(
+      'commands/userExercises:merge', <String, dynamic>{'userExerciseId': userExerciseId, 'into': into});
+
+  @override
+  Future<void> unmergeExercise(String userExerciseId) =>
+      _mutate('commands/userExercises:unmerge', <String, dynamic>{'userExerciseId': userExerciseId});
+
+  @override
+  Future<void> archiveExercise(String userExerciseId, {bool archived = true}) => _mutate(
+      'commands/userExercises:archive', <String, dynamic>{'userExerciseId': userExerciseId, 'archived': archived});
+
+  @override
+  Future<ExerciseProposal> defineExercise({
+    required String userExerciseId,
+    required String words,
+    List<String> fileIds = const <String>[],
+  }) async {
+    try {
+      final Object? v = await _caller.action('commands/defineExercise:define', <String, dynamic>{
+        'token': _token,
+        'userExerciseId': userExerciseId,
+        'words': words,
+        if (fileIds.isNotEmpty) 'fileIds': fileIds,
+      });
+      return decodeExerciseProposal(v);
+    } on cx.ConvexException catch (e) {
+      // Never use e.message: it carries a server stack trace.
+      throw ConvexCallException.fromData(e.data);
+    }
+  }
 
   @override
   Future<void> saveEntry({

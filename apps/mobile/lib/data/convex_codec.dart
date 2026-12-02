@@ -49,6 +49,14 @@ List<Place> decodePlaces(Object? v) => _list(v, decodePlace);
 ExerciseArt decodeExerciseArt(Object? v) => ExerciseArt.fromJson(asMap(normalize(v)));
 List<ExerciseArt> decodeExerciseArts(Object? v) => _list(v, decodeExerciseArt);
 
+MyExercise decodeMyExercise(Object? v) => MyExercise.fromJson(asMap(normalize(v)));
+List<MyExercise> decodeMyExercises(Object? v) => _list(v, decodeMyExercise);
+
+/// The answer of `queries/userExercises:get`: one exercise, or null.
+MyExercise? decodeMyExerciseOrNull(Object? v) => v is Map ? decodeMyExercise(v) : null;
+
+ExerciseProposal decodeExerciseProposal(Object? v) => ExerciseProposal.fromJson(asMap(normalize(v)));
+
 Thread decodeThread(Object? v) => Thread.fromJson(_doc(v, 'threadId'));
 List<Thread> decodeThreads(Object? v) => _list(v, decodeThread);
 

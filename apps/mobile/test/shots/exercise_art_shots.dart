@@ -72,6 +72,7 @@ void main() {
       places: base.places,
       art: ExerciseArtStore(client: fake, isConnected: () => true, imageFor: (String u) => MemoryImage(png)),
       programs: base.programs,
+      exercises: base.exercises,
     );
     d.store.begin(
       activity: 'Gym',

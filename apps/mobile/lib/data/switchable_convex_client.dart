@@ -130,6 +130,55 @@ class SwitchableConvexClient implements ConvexClient {
       _call((ConvexClient c) => c.requestExerciseArt(names));
 
   @override
+  Stream<List<MyExercise>> watchMyExercises() => _proxy((ConvexClient c) => c.watchMyExercises());
+
+  @override
+  Stream<MyExercise?> watchMyExercise({String? userExerciseId, String? name}) =>
+      _proxy((ConvexClient c) => c.watchMyExercise(userExerciseId: userExerciseId, name: name));
+
+  @override
+  Future<void> ensureExercise(String name) => _call((ConvexClient c) => c.ensureExercise(name));
+
+  @override
+  Future<void> renameExercise(String userExerciseId, String myName) =>
+      _call((ConvexClient c) => c.renameExercise(userExerciseId, myName));
+
+  @override
+  Future<void> setExerciseNote(String userExerciseId, String note) =>
+      _call((ConvexClient c) => c.setExerciseNote(userExerciseId, note));
+
+  @override
+  Future<void> confirmExercise(String userExerciseId) => _call((ConvexClient c) => c.confirmExercise(userExerciseId));
+
+  @override
+  Future<void> correctExercise(String userExerciseId, {String? pickId, ExerciseMake? make}) =>
+      _call((ConvexClient c) => c.correctExercise(userExerciseId, pickId: pickId, make: make));
+
+  @override
+  Future<void> mergeExercise(String userExerciseId, String into) =>
+      _call((ConvexClient c) => c.mergeExercise(userExerciseId, into));
+
+  @override
+  Future<void> unmergeExercise(String userExerciseId) => _call((ConvexClient c) => c.unmergeExercise(userExerciseId));
+
+  @override
+  Future<void> archiveExercise(String userExerciseId, {bool archived = true}) =>
+      _call((ConvexClient c) => c.archiveExercise(userExerciseId, archived: archived));
+
+  @override
+  Future<ExerciseProposal> defineExercise({
+    required String userExerciseId,
+    required String words,
+    List<String> fileIds = const <String>[],
+  }) {
+    final ConvexClient? c = _inner;
+    if (c == null) {
+      return Future<ExerciseProposal>.error(const ConvexCallException.notConfigured());
+    }
+    return c.defineExercise(userExerciseId: userExerciseId, words: words, fileIds: fileIds);
+  }
+
+  @override
   Future<void> saveEntry({
     required String entryId,
     required String text,

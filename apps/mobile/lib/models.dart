@@ -16,6 +16,7 @@ export 'models/exercise_art.dart';
 export 'models/goal.dart';
 export 'models/log_draft.dart';
 export 'models/misc.dart';
+export 'models/my_exercise.dart';
 export 'models/place.dart';
 export 'models/plan.dart';
 export 'models/program.dart';

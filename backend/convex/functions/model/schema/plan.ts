@@ -19,14 +19,14 @@ const PlanSetsExerciseSchema = z.object({
   name: z.string().min(1).max(60),
   measure: z.literal("sets").optional(),
   sets: z.array(PlanSetSchema),
-  note: z.string().max(120).optional(),
+  note: z.string().max(200).optional(), // the prompt asks for 120; a longer note is accepted, because a retry for it doubles the wait
 });
 
 const PlanTimeExerciseSchema = z.object({
   name: z.string().min(1).max(60),
   measure: z.literal("time"),
   sets: z.array(PlanTimeSetSchema),
-  note: z.string().max(120).optional(),
+  note: z.string().max(200).optional(), // the prompt asks for 120; a longer note is accepted, because a retry for it doubles the wait
 });
 
 export const PlanExerciseSchema = z.union([PlanSetsExerciseSchema, PlanTimeExerciseSchema]);

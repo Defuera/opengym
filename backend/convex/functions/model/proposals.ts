@@ -13,7 +13,7 @@ export function finalizePlan(draft: PlanDraft, allSessions: Session[], limits: L
   const limited = applyPlanLimits(dropAvoided(draft, limits), allSessions);
   return {
     rationale: truncate(limited.rationale, 200),
-    exercises: limited.exercises.map((e) => ({ ...e, ...(e.note ? { note: truncate(e.note, 120) } : {}) })),
+    exercises: limited.exercises.map((e) => ({ ...e, ...(e.note ? { note: truncate(e.note, 200) } : {}) })),
   };
 }
 

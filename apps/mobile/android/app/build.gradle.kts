@@ -45,6 +45,10 @@ kotlin {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Exercise segments with weight and set index exist from 1.2.0-alpha06.
+    // The health plugin pins alpha02; Gradle takes the higher version.
+    implementation("androidx.health.connect:connect-client:1.2.0-alpha06")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 }
 
 flutter {

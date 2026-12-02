@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 
 import 'package:health/health.dart';
 
+import 'health_segment_channel.dart';
 import 'tracker_daily.dart';
 import 'tracker_mapping.dart';
 import 'tracker_source.dart';
@@ -11,9 +12,14 @@ import 'tracker_source.dart';
 /// without asking to write. [connectWrite] and [writeWorkout] are for the
 /// "Write my sessions to Health" switch only (ADR-036).
 class HealthTrackerSource implements TrackerSource {
-  HealthTrackerSource({Health? health}) : _health = health ?? Health();
+  HealthTrackerSource({Health? health, SegmentChannel? channel, bool? android})
+      : _health = health ?? Health(),
+        _channel = channel ?? MethodSegmentChannel(),
+        _android = android ?? Platform.isAndroid;
 
   final Health _health;
+  final SegmentChannel _channel;
+  final bool _android;
   bool _configured = false;
 
   // Asleep stages only. Awake and in-bed time is not counted as sleep.
@@ -90,6 +96,22 @@ class HealthTrackerSource implements TrackerSource {
 
   @override
   Future<bool> writeWorkout(WorkoutWrite w) async {
+    // Android with segments: the own channel writes the sets too. A failed
+    // channel write falls back to the plugin, so a workout is still written.
+    if (_android && w.segments.isNotEmpty) {
+      try {
+        if (await _channel.writeSession(w)) {
+          return true;
+        }
+      } catch (_) {
+        // Fall through to the plugin write.
+      }
+    }
+    return writePluginWorkout(w);
+  }
+
+  /// The plugin write: type, title, start, end and distance only.
+  Future<bool> writePluginWorkout(WorkoutWrite w) async {
     await _configure();
     final double? km = w.distanceKm;
     return _health.writeWorkoutData(

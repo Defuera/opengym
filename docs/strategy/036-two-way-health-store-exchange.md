@@ -59,3 +59,43 @@ Per platform (read in `HealthDataWriter.kt` and `HealthDataWriter.swift`): Andro
 - The HealthKit capability must be on the App ID for a signed device build. Writing needs `NSHealthUpdateUsageDescription` (added) in addition to the read text.
 
 - Decided by the agent (Proposed): when the server holds no tracker data, the coach chat context (`assembleCoachContext`, used by `coach_turn`) carries one plain fact (`NO_TRACKER_DATA_FACT`): what the app can receive, how to turn it on (Settings > Trackers), and that live heart rate never arrives. The present path, the session builder, plan and review are unchanged.
+
+## Addendum 2026-12-02: sets go to Health Connect as exercise segments (Android)
+
+The owner's Google Health app told him Gym Days must push its data. He said "I am sure there must be SDK or something." This addendum changes the line "It cannot write sets, reps, weights, exercises, notes" for Android only. The `health` plugin is unchanged; the app has its own small write for one case.
+
+**What is written now.** On Android, when a finished strength session has done sets, a Kotlin channel (`HealthSegmentChannel.kt`, in the app) inserts one `ExerciseSessionRecord` with:
+
+- title, start and end as before; `clientRecordId` = the session id, so a retry does not make a second record;
+- one `ExerciseSegment` per done set: segment type, start, end, `repetitions`, `weight` (kg; left out when 0) and `setIndex`;
+- `notes`: the plain log, one line per exercise, such as `Bench press: 8 × 60 kg, 8 × 62.5 kg`. At most 400 characters, cut with an ellipsis. A segment has no name field, so the exercise name lives only here;
+- a distance record when the session has a distance (as the plugin did).
+
+Everything else is as before: once per session id, the own-writes filter (the package id `io.devartel.opengym` is still the source, so the filter in the reading code is unchanged), the switch "Write my sessions to Health", and a failure never blocks finishing a session. iPhone is unchanged. Other activity kinds (run, walk and so on) are unchanged: they get no segments, because other session types allow other segment types. If the channel throws or Health Connect refuses, the plugin writes the plain workout instead.
+
+**Alpha dependency.** `weight`, `setIndex` and `isSegmentTypeCompatibleWithSessionType` exist only from `androidx.health.connect:connect-client:1.2.0-alpha06`. The app declares it in `android/app/build.gradle.kts`. The `health` plugin 13.3.1 pins `1.2.0-alpha02`; Gradle takes the higher version (checked with `gradlew :app:dependencies`: `alpha02 -> alpha06`) and the debug build compiles. Using an alpha was accepted by the owner's side. The API may change before a stable release.
+
+**Rules the library enforces** (read in the `1.2.0-alpha06` sources, `ExerciseSessionRecord.kt` `init`, and `ExerciseSegment.kt`): `startTime` before `endTime`; segments do not overlap (touching is allowed); every segment lies inside the session's time; a segment type must be allowed for the session type. A strength training session allows all the weight-training types and the universal ones (`OTHER_WORKOUT`, `REST`, `PAUSE`, `STRETCHING`, `UNKNOWN`). The app's code obeys these. On Android 14 with extension 21 the library defers the check to the platform, whose rules are not read here (inferred: the same).
+
+**Name to type map.** A plain keyword map in `lib/data/tracker_segments.dart` (`segmentTypeFor`), first match wins, on the lower-cased words of the name: leg press; leg curl or hamstring curl; leg extension; leg raise or knee raise; hip thrust or glute bridge; lateral raise or side raise; front raise; barbell overhead, barbell shoulder or military press (barbell shoulder press); shoulder press, overhead press, OHP or Arnold (shoulder press); bench, chest press or incline press (bench press); deadlift or RDL; squat; lunge or split squat; pull-up or chin-up; lat pull or pulldown; plank; curl (arm curl); row or rows as a whole word (dumbbell row); back extension or hyperextension; sit-up; crunch; kettlebell swing; burpee; clean or snatch (weightlifting). No match: `WEIGHTLIFTING` for a set exercise, `OTHER_WORKOUT` for a time exercise. The map is a best guess at what each name means; it is not checked against real exercise names the owner uses.
+
+**Time exercises** (minutes, distance) in a strength session: written as a segment with no reps and no weight, using the same map (so "Plank" is `PLANK`), else `OTHER_WORKOUT`. Their minutes and distance are in the notes line.
+
+**Segment times: an approximation.** The app records one time per set, when it was marked done (`SetEntry.at`), not when it began. When every done set has that time, a segment ends at it and starts 45 seconds before it, but not before the previous segment ends; times are clamped into the session. A set that would get no time is left out of the segments and stays in the notes. When any done set has no time (older data), all done sets are spread evenly in order over start..end. These times are not what the person did. Only done sets are written, never planned ones. `setIndex` counts from 0 among the done sets of one exercise (inferred: the library does not say whether it starts at 0 or 1).
+
+**Permissions.** No new permission. `WRITE_EXERCISE` and `WRITE_DISTANCE` are already in the manifest and requested by the switch. Segments are part of the exercise session record (inferred from the library: `HealthPermission.kt` has only `WRITE_EXERCISE` and a separate `WRITE_EXERCISE_ROUTE`; there is no segment permission).
+
+**Bet.**
+
+- Metric: the owner sees the sets of a finished session (exercise, reps, weight) in Health Connect or the Google Health app.
+- Before: no. Only a workout with times and a title.
+- Expected: yes in Health Connect.
+- Read date: 2026-12-15, by asking the owner. Verdict to be written then.
+
+**Not verified.**
+
+- NOT VERIFIED: nothing ran on a real phone. The code compiled (debug APK) and the Dart parts are unit tested; the Kotlin write was never run, so a runtime rejection by Health Connect is possible.
+- NOT VERIFIED: whether the Google Health app or its coach shows or reads segments, weight or notes. Health Connect may hold them and the app may still show only the workout.
+- NOT VERIFIED: whether Health Connect shows the notes and the segments in its own screens.
+- Inferred: a retry with the same `clientRecordId` replaces the record rather than duplicating it (from the `Metadata` documentation).
+- Inferred: segment types in the notes and map suit the owner's exercise names.

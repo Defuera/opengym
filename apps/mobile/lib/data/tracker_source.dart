@@ -1,3 +1,5 @@
+import 'tracker_segments.dart';
+
 /// Tracker data from the phone's health store (Apple Health or Health
 /// Connect), behind an interface, so stores, screens and tests never touch the
 /// plugin. Plain Dart models only: no plugin type leaves `data/`.
@@ -29,10 +31,20 @@ abstract class TrackerSource {
 /// activity type of the platform.
 enum WorkoutKind { strength, running, walking, cycling, swimming, hiking, rowing, yoga, other }
 
-/// One workout Gym Days writes to the store. The plugin takes only these
-/// fields (ADR-036): no sets, reps, weights, heart rate or notes.
+/// One workout Gym Days writes to the store. The plugin takes only the plain
+/// fields (ADR-036): no sets, reps, weights, heart rate or notes. [segments]
+/// and [notes] are written only by the Android channel (ADR-036 addendum).
 class WorkoutWrite {
-  const WorkoutWrite({required this.kind, required this.title, required this.start, required this.end, this.distanceKm});
+  const WorkoutWrite({
+    required this.kind,
+    required this.title,
+    required this.start,
+    required this.end,
+    this.distanceKm,
+    this.sessionId,
+    this.segments = const <WorkoutSegment>[],
+    this.notes,
+  });
 
   final WorkoutKind kind;
 
@@ -42,6 +54,16 @@ class WorkoutWrite {
   final DateTime start;
   final DateTime end;
   final double? distanceKm;
+
+  /// The session id. The channel uses it as the record's client id, so a
+  /// retry does not make a second record.
+  final String? sessionId;
+
+  /// The done sets, in order. Empty when there are none or the kind is not strength.
+  final List<WorkoutSegment> segments;
+
+  /// The plain log, one line per exercise. Null when empty.
+  final String? notes;
 }
 
 /// Reading is not allowed. The user has to press Connect and allow it.

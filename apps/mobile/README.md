@@ -65,6 +65,11 @@ Trackers, both off by default. No background sync.
 - `lib/data/tracker_writer.dart`, `tracker_write_mapping.dart`: "Write my
   sessions to Health". One workout per finished session, once per session id.
   A failure never holds up finishing a session.
+- `lib/data/tracker_segments.dart`, `health_segment_channel.dart` and
+  `android/.../HealthSegmentChannel.kt`: on Android a strength session is also
+  written with its done sets as exercise segments (ADR-036 addendum). The
+  plugin cannot write segments, so a small Kotlin channel does. If it fails,
+  the plugin writes the plain workout.
 - `lib/data/tracker_prefs.dart`: the two switches, the last sync and the
   written ids, in shared preferences.
 - `lib/screens/tracker_screen.dart`, `tracker_switches.dart`: the screen.

@@ -1,4 +1,5 @@
 import '../models.dart';
+import 'tracker_segments.dart';
 import 'tracker_source.dart';
 
 /// Pure mapping from a finished session to the one workout Gym Days writes
@@ -74,11 +75,18 @@ WorkoutWrite? workoutWriteFor(Session s) {
     return null;
   }
   final String focus = (s.focus ?? '').trim();
+  final WorkoutKind kind = workoutKindFor(s);
+  // Segments only inside a strength session: other kinds allow other segment types.
+  final bool strength = kind == WorkoutKind.strength;
+  final String notes = strength ? notesFor(s) : '';
   return WorkoutWrite(
-    kind: workoutKindFor(s),
+    kind: kind,
     title: focus.isEmpty ? s.type : '${s.type} $focus',
     start: start,
     end: stop,
     distanceKm: sessionDistanceKm(s),
+    sessionId: s.id,
+    segments: strength ? segmentsFor(s, start, stop) : const <WorkoutSegment>[],
+    notes: notes.isEmpty ? null : notes,
   );
 }

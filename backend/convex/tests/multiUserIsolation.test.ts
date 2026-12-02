@@ -65,6 +65,8 @@ const READS: [string, unknown, Record<string, unknown>][] = [
   ["aboutMe.get", api.queries.aboutMe.get, {}],
   ["aboutMe.askAfter", api.queries.aboutMe.askAfter, { sessionId: "s1" }],
   ["usage.summary", api.queries.usage.summary, {}],
+  ["userExercises.list", api.queries.userExercises.list, {}],
+  ["userExercises.get", api.queries.userExercises.get, { name: "Flat abs" }],
 ];
 
 describe("what a user reads", () => {
@@ -101,6 +103,8 @@ describe("what a user reads", () => {
     expect(json(await q(api.queries.aboutMe.get, TOKEN))).toContain("zeta");
     expect(json(await q(api.queries.places.list, TOKEN_B))).toContain("omega");
     expect(json(await q(api.queries.entries.recent, TOKEN))).toContain("Lunch zeta");
+    expect(json(await q(api.queries.userExercises.list, TOKEN))).toContain("curl the shoulders up zeta");
+    expect(json(await q(api.queries.userExercises.list, TOKEN_B))).toContain("feet up omega");
   });
 
   it("one-row tables are one row per user: the open session, the model setting, the rebuild state", async () => {

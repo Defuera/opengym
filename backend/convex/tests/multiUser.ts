@@ -41,6 +41,10 @@ export async function seedUser(t: T, token: string, mark: string): Promise<void>
   await m(api.commands.tracker.sync, { days: [{ date: "2026-11-24", steps: 8000 }], workouts: [{ workoutId: "w1", type: "Running", startedAt: NOW - 7_200_000, endedAt: NOW - 5_400_000, minutes: 30, sourceName: "Fitbit" }] });
   await m(api.commands.imports.loadStructured, { importId: "i1", sessions: [{ kind: "activity", type: "Walk", startedAt: NOW - 9 * 86_400_000, endedAt: NOW - 9 * 86_400_000 + 1_800_000, minutes: 30 }], note: `from sheet ${mark}` });
   await m(api.commands.openSession.put, { session: { id: "os1", kind: "gym", type: "Gym", focus: "Legs", startedAt: NOW, source: "app", exercises: [{ id: "x1", name: `Squat ${mark}`, sets: [{ reps: 8, kg: 50, done: false }] }] } });
+  // The person's exercises (ADR-048): one with a note and a private library exercise, both with the mark in the words.
+  const flat = (await t.mutation(api.commands.userExercises.ensure, { token, name: `Flat abs ${mark}` })) as { userExerciseId: string };
+  await m(api.commands.userExercises.setNote, { userExerciseId: flat.userExerciseId, note: `feet up ${mark}` });
+  await m(api.commands.userExercises.correct, { userExerciseId: flat.userExerciseId, make: { movement: `curl the shoulders up ${mark}` } });
   await m(api.commands.settings.setAiModel, { model: `model-${mark}` });
   await m(api.commands.threads.create, { threadId: "th1" });
   await m(api.commands.messages.send, { threadId: "th1", messageId: "m1", text: `hello coach ${mark}` });

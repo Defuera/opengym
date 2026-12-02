@@ -10,6 +10,7 @@
 
 import type * as commands_context from "../commands/context.js";
 import type * as commands_debrief from "../commands/debrief.js";
+import type * as commands_defineExercise from "../commands/defineExercise.js";
 import type * as commands_entries from "../commands/entries.js";
 import type * as commands_exerciseArt from "../commands/exerciseArt.js";
 import type * as commands_files from "../commands/files.js";
@@ -26,6 +27,7 @@ import type * as commands_settings from "../commands/settings.js";
 import type * as commands_start from "../commands/start.js";
 import type * as commands_threads from "../commands/threads.js";
 import type * as commands_tracker from "../commands/tracker.js";
+import type * as commands_userExercises from "../commands/userExercises.js";
 import type * as commands_voice from "../commands/voice.js";
 import type * as crons from "../crons.js";
 import type * as jobs_aiCalls from "../jobs/aiCalls.js";
@@ -49,6 +51,7 @@ import type * as jobs_readEntry from "../jobs/readEntry.js";
 import type * as jobs_rebuild from "../jobs/rebuild.js";
 import type * as jobs_reviews from "../jobs/reviews.js";
 import type * as jobs_startRequest from "../jobs/startRequest.js";
+import type * as jobs_userExercises from "../jobs/userExercises.js";
 import type * as jobs_voice from "../jobs/voice.js";
 import type * as lib_ai from "../lib/ai.js";
 import type * as lib_aiUsageDb from "../lib/aiUsageDb.js";
@@ -87,6 +90,7 @@ import type * as lib_transcribe from "../lib/transcribe.js";
 import type * as lib_unansweredDb from "../lib/unansweredDb.js";
 import type * as lib_usageFields from "../lib/usageFields.js";
 import type * as lib_userExercisesDb from "../lib/userExercisesDb.js";
+import type * as lib_userExercisesRead from "../lib/userExercisesRead.js";
 import type * as lib_userTables from "../lib/userTables.js";
 import type * as lib_validate from "../lib/validate.js";
 import type * as lib_validators from "../lib/validators.js";
@@ -200,6 +204,7 @@ import type * as queries_settings from "../queries/settings.js";
 import type * as queries_start from "../queries/start.js";
 import type * as queries_threads from "../queries/threads.js";
 import type * as queries_usage from "../queries/usage.js";
+import type * as queries_userExercises from "../queries/userExercises.js";
 
 import type {
   ApiFromModules,
@@ -210,6 +215,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   "commands/context": typeof commands_context;
   "commands/debrief": typeof commands_debrief;
+  "commands/defineExercise": typeof commands_defineExercise;
   "commands/entries": typeof commands_entries;
   "commands/exerciseArt": typeof commands_exerciseArt;
   "commands/files": typeof commands_files;
@@ -226,6 +232,7 @@ declare const fullApi: ApiFromModules<{
   "commands/start": typeof commands_start;
   "commands/threads": typeof commands_threads;
   "commands/tracker": typeof commands_tracker;
+  "commands/userExercises": typeof commands_userExercises;
   "commands/voice": typeof commands_voice;
   crons: typeof crons;
   "jobs/aiCalls": typeof jobs_aiCalls;
@@ -249,6 +256,7 @@ declare const fullApi: ApiFromModules<{
   "jobs/rebuild": typeof jobs_rebuild;
   "jobs/reviews": typeof jobs_reviews;
   "jobs/startRequest": typeof jobs_startRequest;
+  "jobs/userExercises": typeof jobs_userExercises;
   "jobs/voice": typeof jobs_voice;
   "lib/ai": typeof lib_ai;
   "lib/aiUsageDb": typeof lib_aiUsageDb;
@@ -287,6 +295,7 @@ declare const fullApi: ApiFromModules<{
   "lib/unansweredDb": typeof lib_unansweredDb;
   "lib/usageFields": typeof lib_usageFields;
   "lib/userExercisesDb": typeof lib_userExercisesDb;
+  "lib/userExercisesRead": typeof lib_userExercisesRead;
   "lib/userTables": typeof lib_userTables;
   "lib/validate": typeof lib_validate;
   "lib/validators": typeof lib_validators;
@@ -400,6 +409,7 @@ declare const fullApi: ApiFromModules<{
   "queries/start": typeof queries_start;
   "queries/threads": typeof queries_threads;
   "queries/usage": typeof queries_usage;
+  "queries/userExercises": typeof queries_userExercises;
 }>;
 
 /**

@@ -21,7 +21,7 @@ export const row = internalQuery({
   args: { key: v.string() },
   handler: async (ctx, { key }) => {
     const r = await ctx.db.query("exerciseArt").withIndex("by_key", (q) => q.eq("key", key)).first();
-    return r ? { name: r.name, status: r.status } : null;
+    return r ? { name: r.name, status: r.status, ...(r.exerciseId !== undefined ? { exerciseId: r.exerciseId } : {}) } : null;
   },
 });
 
@@ -34,11 +34,14 @@ export const saveReady = internalMutation({
     model: v.optional(v.string()),
     shift: v.optional(v.object({ dx: v.number(), dy: v.number() })),
     tries: v.optional(v.number()),
+    // The library exercise the picture shows and its `rev` (ADR-048); set for a name-keyed row when the match was saved.
+    exerciseId: v.optional(v.string()),
+    rev: v.optional(v.number()),
   },
-  handler: async (ctx, { key, storageId, sourceId, model, shift, tries }) => {
+  handler: async (ctx, { key, storageId, sourceId, model, shift, tries, exerciseId, rev }) => {
     const r = await ctx.db.query("exerciseArt").withIndex("by_key", (q) => q.eq("key", key)).first();
     if (!r || r.status !== "pending") return;
-    await ctx.db.patch(r._id, { status: "ready", storageId, ...(sourceId ? { sourceId } : {}), ...(model ? { model } : {}), ...(shift ? { shift } : {}), ...(tries ? { tries } : {}), error: undefined, updatedAt: Date.now() });
+    await ctx.db.patch(r._id, { status: "ready", storageId, ...(sourceId ? { sourceId } : {}), ...(model ? { model } : {}), ...(shift ? { shift } : {}), ...(tries ? { tries } : {}), ...(exerciseId !== undefined && r.exerciseId === undefined ? { exerciseId, ...(rev !== undefined ? { rev } : {}) } : {}), error: undefined, updatedAt: Date.now() });
   },
 });
 
@@ -91,18 +94,31 @@ export const make = internalAction({
       try {
         const provider = await providerFor(ctx, userId);
         if (!provider?.image) return await fail("the AI provider cannot draw images");
-        const list = shortlist(art.name, EXERCISES);
-        // The match job runs also with an empty shortlist: its one-sentence description of the movement guides a drawing made without photos.
-        const matched = (await runAiJob(ctx, userId, matchExerciseJob, { exercise: art.name, candidates: list.map((e) => ({ id: e.id, name: e.name, equipment: e.equipment })) }, { timeoutMs: MATCH_BUDGET_MS })).value;
-        const matchId = matched.id;
-        const match = list.find((e) => e.id === matchId);
+        // A row of a library exercise (ADR-048) knows what it shows: no match call, the photos and the movement come from the library row.
+        const lib = art.exerciseId ? await ctx.runQuery(internal.jobs.userExercises.libraryRow, { userId, exerciseId: art.exerciseId }) : null;
+        if (art.exerciseId && !lib) return await fail("the exercise is gone");
+        let match: SourceExercise | undefined;
+        let movement: string | undefined;
+        let attach: { exerciseId: string; rev: number } | undefined;
+        if (lib) {
+          match = lib.sourceId ? EXERCISES.find((e) => e.id === lib.sourceId) : undefined;
+          movement = lib.movement || undefined;
+        } else {
+          const list = shortlist(art.name, EXERCISES);
+          // The match job runs also with an empty shortlist: its one-sentence description of the movement guides a drawing made without photos.
+          const matched = (await runAiJob(ctx, userId, matchExerciseJob, { exercise: art.name, candidates: list.map((e) => ({ id: e.id, name: e.name, equipment: e.equipment })) }, { timeoutMs: MATCH_BUDGET_MS })).value;
+          match = list.find((e) => e.id === matched.id);
+          movement = matched.movement;
+          // What the match understood is saved as the AI's understanding of the person's exercise (never over the person's own choice).
+          attach = (await ctx.runMutation(internal.jobs.userExercises.applyMatch, { userId, key, sourceId: match?.id ?? null, ...(matched.movement ? { movement: matched.movement } : {}) })) ?? undefined;
+        }
         const photos: { bytes: Uint8Array; mime: string }[] = [];
         if (match) {
           const [a, b] = await Promise.all([fetchPhoto(match.id, 0), fetchPhoto(match.id, 1)]);
           if (a && b) photos.push(a, b);
         }
-        const muscles = match ? match.muscles : musclesFor(art.name).primary.map((m) => m.replace(/_/g, " "));
-        const prompt = artPrompt({ name: art.name, muscles, hasPhotos: photos.length > 0, ...(matched.movement ? { movement: matched.movement } : {}) });
+        const muscles = lib ? lib.muscles : match ? match.muscles : musclesFor(art.name).primary.map((m) => m.replace(/_/g, " "));
+        const prompt = artPrompt({ name: art.name, muscles, hasPhotos: photos.length > 0, ...(movement ? { movement } : {}) });
         // The check: the figure must stay on the same place in both poses. A picture that fails is drawn again, up to ART_TRIES
         // pictures; the steadiest one is kept. A picture the check cannot read (shift null) is taken as it is.
         const draw = () => countedCall(ctx, { userId, job: "exercise_art", kind: "image", provider: provider.name, model: provider.imageModel ?? "unknown", ref: key }, (onUsage) => provider.image!(prompt, photos, { onUsage }));
@@ -117,7 +133,7 @@ export const make = internalAction({
           if (!nextShift || shiftSize(nextShift) < shiftSize(shift)) [bytes, shift] = [next, nextShift];
         }
         const storageId = await ctx.storage.store(new Blob([bytes as BlobPart], { type: "image/png" }));
-        await ctx.runMutation(internal.jobs.exerciseArt.saveReady, { key, storageId, ...(match ? { sourceId: match.id } : {}), ...(provider.imageModel ? { model: provider.imageModel } : {}), ...(shift ? { shift } : {}), tries });
+        await ctx.runMutation(internal.jobs.exerciseArt.saveReady, { key, storageId, ...(match ? { sourceId: match.id } : {}), ...(attach ?? {}), ...(provider.imageModel ? { model: provider.imageModel } : {}), ...(shift ? { shift } : {}), tries });
       } catch (e) {
         console.error(`[art] failed: ${(e as Error).message.slice(0, 200)}`);
         await fail((e as Error).message || "failed");

@@ -187,3 +187,10 @@ Requirements for how the coach thinks and behaves. The owner asked for this sect
 - Programmes per activity or combined
 
 See also: [strategy/README.md](strategy/README.md) for the decisions taken so far, and [design.md](design.md) for the visual design.
+
+## Exercises
+- The person can see what the app understands an exercise to be and can change it. Owner's words, 2026-12-02: "what I meant by flat abs is not what AI understood. So we need a system to change it."
+- There is one central library of exercises. A person may give an exercise their own name; it stays the same exercise with the same id. Owner's words, 2026-12-02: "we will be needing a central library of exercises, and then we might want to allow user to name them differently for themselves, but it should be still the same ID".
+- A change of what an exercise is applies to all of the person's sessions. Owner's words, 2026-12-02: "they should be [able to] adjust exercise and change it to another, and it should be adjusted across all their sessions".
+- In a session, a tap on the picture opens the exercise, where the person can edit it and explain in their own words what they do. Owner's words, 2026-12-02: "I want to be able to click on the image ... and then I want to be able to edit the exercise and give it a different explanation of what I'm doing."
+- There is one place with all of the person's exercises, to go through and adjust them. Owner's words, 2026-12-02: "a central place with all my exercises that I added in the library, so I can go through them and adjust." (ADR-048)

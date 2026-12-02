@@ -61,7 +61,15 @@ class TimeList extends StatelessWidget {
     this.onStart,
     this.onPauseResume,
     this.onReset,
+    this.onHoldUsed,
+    this.belowEditor,
   });
+
+  /// The person pressed and held + or − on the minutes.
+  final VoidCallback? onHoldUsed;
+
+  /// Shown right under the open entry's editor (for a hint). Null: nothing.
+  final Widget? belowEditor;
 
   final List<TimeRowData> entries;
   final int selected;
@@ -120,8 +128,12 @@ class TimeList extends StatelessWidget {
             onStart: x.done ? null : onStart,
             onPauseResume: onPauseResume,
             onReset: onReset,
+            onHoldUsed: onHoldUsed,
           ),
         ));
+        if (belowEditor != null) {
+          items.add(Padding(padding: const EdgeInsets.only(bottom: 8), child: belowEditor));
+        }
         continue;
       }
       items.add(Dismissible(
@@ -249,7 +261,10 @@ class TimeEditorCard extends StatefulWidget {
     this.onStart,
     this.onPauseResume,
     this.onReset,
+    this.onHoldUsed,
   });
+
+  final VoidCallback? onHoldUsed;
 
   final int number;
   final String title;
@@ -375,6 +390,7 @@ class _TimeEditorCardState extends State<TimeEditorCard> {
               onPlus: () => widget.onMinutesChanged(1),
               onLongMinus: () => widget.onMinutesChanged(-5),
               onLongPlus: () => widget.onMinutesChanged(5),
+              onHoldUsed: widget.onHoldUsed,
               onValueTap: widget.onMinutesSet == null ? null : _typeTime,
             ),
             const SizedBox(height: 12),

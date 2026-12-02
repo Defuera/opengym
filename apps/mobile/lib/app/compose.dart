@@ -5,6 +5,7 @@ import '../data/convex_client.dart';
 import '../data/legacy_outbox_migration.dart';
 import '../data/outbox.dart';
 import '../data/health_tracker_source.dart';
+import '../data/hint_prefs.dart';
 import '../data/tracker_prefs.dart';
 import '../data/tracker_sync.dart';
 import '../data/tracker_writer.dart';
@@ -29,6 +30,7 @@ import '../stores/countdown_store.dart';
 import '../stores/dashboard_store.dart';
 import '../stores/entries_store.dart';
 import '../stores/goals_store.dart';
+import '../stores/hint_store.dart';
 import '../stores/import_store.dart';
 import '../stores/exercise_art_store.dart';
 import '../stores/exercise_store.dart';
@@ -160,6 +162,9 @@ Future<AppDeps> compose() async {
   imports.watchPast();
   dashboard.select(7);
 
+  final HintStore hints = HintStore(SharedPrefsHintRepository());
+  await hints.load();
+
   final AppDeps deps = AppDeps(
     client: client,
     store: store,
@@ -185,6 +190,7 @@ Future<AppDeps> compose() async {
     programs: programs,
     exercises: exercises,
     awake: awakeHub.lease(),
+    hints: hints,
   );
 
   // Do not wait for the network: the app opens straight away.

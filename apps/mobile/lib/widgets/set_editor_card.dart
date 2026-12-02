@@ -28,7 +28,11 @@ class SetEditorCard extends StatelessWidget {
     this.checkKey,
     this.onRepsSet,
     this.onKgSet,
+    this.onHoldUsed,
   });
+
+  /// The person pressed and held + or − (the big step).
+  final VoidCallback? onHoldUsed;
 
   final int number;
   final String title;
@@ -128,6 +132,7 @@ class SetEditorCard extends StatelessWidget {
                   onPlus: () => onRepsChanged(1),
                   onRepeatMinus: () => onRepsChanged(-10),
                   onRepeatPlus: () => onRepsChanged(10),
+                  onHoldUsed: onHoldUsed,
                   onValueTap: onRepsSet == null ? null : () => _typeReps(context),
                   valueKey: const ValueKey<String>('reps-value'),
                 ),
@@ -141,6 +146,7 @@ class SetEditorCard extends StatelessWidget {
                   onPlus: () => onKgChanged(2.5),
                   onRepeatMinus: () => onKgChanged(-10),
                   onRepeatPlus: () => onKgChanged(10),
+                  onHoldUsed: onHoldUsed,
                   onValueTap: onKgSet == null ? null : () => _typeKg(context),
                   valueKey: const ValueKey<String>('kg-value'),
                 ),
@@ -214,7 +220,11 @@ class NumberStepper extends StatelessWidget {
     this.onRepeatPlus,
     this.onValueTap,
     this.valueKey,
+    this.onHoldUsed,
   });
+
+  /// A press and hold on either button started.
+  final VoidCallback? onHoldUsed;
 
   /// Key of the tappable value (default `stepper-value`).
   final Key? valueKey;
@@ -240,6 +250,7 @@ class NumberStepper extends StatelessWidget {
           onTap: onMinus,
           onLongPress: onLongMinus,
           onRepeat: onRepeatMinus,
+          onHold: onHoldUsed,
           value: value,
         ),
         Expanded(
@@ -275,6 +286,7 @@ class NumberStepper extends StatelessWidget {
           onTap: onPlus,
           onLongPress: onLongPlus,
           onRepeat: onRepeatPlus,
+          onHold: onHoldUsed,
           value: value,
         ),
       ],
@@ -293,8 +305,12 @@ class StepperButton extends StatefulWidget {
     required this.onTap,
     this.onLongPress,
     this.onRepeat,
+    this.onHold,
     this.value,
   });
+
+  /// Called once when a press and hold starts.
+  final VoidCallback? onHold;
 
   final IconData icon;
   final VoidCallback onTap;
@@ -324,6 +340,7 @@ class _StepperButtonState extends State<StepperButton> {
 
   void _start() {
     _stop();
+    widget.onHold?.call();
     _fire();
     _timer = Timer.periodic(stepperRepeatInterval, (Timer _) {
       if (widget.value != null && widget.value == _valueAtLastFire) {
@@ -359,6 +376,7 @@ class _StepperButtonState extends State<StepperButton> {
           ? null
           : () {
               HapticFeedback.mediumImpact();
+              widget.onHold?.call();
               once();
             },
       onLongPressStart: repeat ? (LongPressStartDetails _) => _start() : null,

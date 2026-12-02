@@ -43,7 +43,15 @@ class SetList extends StatefulWidget {
     this.checkPrefix = 'set-check',
     this.onRepsSet,
     this.onKgSet,
+    this.onHoldUsed,
+    this.belowEditor,
   });
+
+  /// The person pressed and held a stepper button.
+  final VoidCallback? onHoldUsed;
+
+  /// Shown right under the open set's editor (for a hint). Null: nothing.
+  final Widget? belowEditor;
 
   /// Typed reps and weight for the open set. Null: the numbers are not tappable.
   final ValueChanged<int>? onRepsSet;
@@ -112,8 +120,12 @@ class _SetListState extends State<SetList> {
             onRepsSet: widget.onRepsSet,
             onKgSet: widget.onKgSet,
             onFailedChanged: widget.onFailedChanged,
+            onHoldUsed: widget.onHoldUsed,
           ),
         ));
+        if (widget.belowEditor != null) {
+          items.add(Padding(padding: const EdgeInsets.only(bottom: 8), child: widget.belowEditor));
+        }
         continue;
       }
       final Widget row = SetRow(

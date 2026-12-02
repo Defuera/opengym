@@ -6,6 +6,7 @@ import '../planner.dart';
 import '../store.dart';
 import '../stores/countdown_store.dart';
 import '../stores/exercise_art_store.dart';
+import '../stores/hint_store.dart';
 import '../theme.dart';
 import '../widgets/choice_sheet.dart';
 import '../widgets/comment_line.dart';
@@ -13,6 +14,7 @@ import '../widgets/exercise_anim.dart';
 import '../widgets/exercise_card.dart';
 import '../widgets/exercise_carousel.dart';
 import '../widgets/exercise_panel.dart';
+import '../widgets/hint_card.dart';
 import '../widgets/item_state.dart';
 import '../widgets/note_box.dart';
 import '../widgets/og_sheet.dart';
@@ -91,7 +93,7 @@ class ExerciseStrip extends StatelessWidget {
 }
 
 /// Maps the current exercise onto the big card (title plus list of sets).
-class SessionPanel extends StatelessWidget {
+class SessionPanel extends StatefulWidget {
   const SessionPanel({super.key, required this.store, this.art, this.deps});
 
   final AppStore store;
@@ -101,6 +103,58 @@ class SessionPanel extends StatelessWidget {
 
   /// The exercise pictures. Null: no picture shows.
   final ExerciseArtStore? art;
+
+  @override
+  State<SessionPanel> createState() => _SessionPanelState();
+}
+
+class _SessionPanelState extends State<SessionPanel> {
+  late String? _exId = store.currentExercise?.id;
+
+  AppStore get store => widget.store;
+  AppDeps? get deps => widget.deps;
+  ExerciseArtStore? get art => widget.art;
+
+  @override
+  void initState() {
+    super.initState();
+    store.addListener(_onStore);
+  }
+
+  @override
+  void dispose() {
+    store.removeListener(_onStore);
+    // Leaving the session hides the hint; it is not a dismissal.
+    final HintStore? h = deps?.hints;
+    if (h != null) {
+      Future<void>.microtask(h.hide);
+    }
+    super.dispose();
+  }
+
+  /// Another exercise: the hint hides and the count starts over.
+  void _onStore() {
+    final String? id = store.currentExercise?.id;
+    if (id != _exId) {
+      _exId = id;
+      deps?.hints?.resetTaps();
+      deps?.hints?.hide();
+    }
+  }
+
+  /// A tap on a stepper button: five quick ones in a row offer [hint].
+  void _tapped(String key, String hint) {
+    deps?.hints?.tapped(key, hint);
+  }
+
+  Widget? _hintCard() {
+    final HintStore? h = deps?.hints;
+    final Hint? cur = h?.current;
+    if (h == null || cur == null) {
+      return null;
+    }
+    return HintCard(text: cur.text, onClose: h.dismiss);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -114,7 +168,7 @@ class SessionPanel extends StatelessWidget {
     }
     final ImageProvider? image = art?.imageFor(ex.name);
     return ListenableBuilder(
-      listenable: store.countdown,
+      listenable: Listenable.merge(<Listenable>[store.countdown, if (deps?.hints != null) deps!.hints!]),
       builder: (BuildContext c, Widget? w) => _panel(c, ex, image),
     );
   }
@@ -148,7 +202,14 @@ class SessionPanel extends StatelessWidget {
             onSelect: store.pickSet,
             onAdd: store.addSet,
             onRemove: store.removeSetAt,
-            onMinutesChanged: store.changeMinutes,
+            onMinutesChanged: (double d) {
+              if (d.abs() == 1) {
+                _tapped('min${d > 0 ? '+' : '-'}', holdToStep5Min);
+              }
+              store.changeMinutes(d);
+            },
+            onHoldUsed: () => d?.hints?.learned(holdToStep5Min),
+            belowEditor: _hintCard(),
             onMinutesSet: store.setMinutes,
             onDistanceChanged: store.setDistance,
             onToggle: store.toggleSet,
@@ -178,8 +239,20 @@ class SessionPanel extends StatelessWidget {
           onSelect: store.pickSet,
           onAdd: store.addSet,
           onRemove: store.removeSetAt,
-          onRepsChanged: store.changeReps,
-          onKgChanged: store.changeKg,
+          onRepsChanged: (int x) {
+            if (x.abs() == 1) {
+              _tapped('reps${x > 0 ? '+' : '-'}', holdToStep10);
+            }
+            store.changeReps(x);
+          },
+          onKgChanged: (double x) {
+            if (x.abs() == 2.5) {
+              _tapped('kg${x > 0 ? '+' : '-'}', holdToStep10);
+            }
+            store.changeKg(x);
+          },
+          onHoldUsed: () => d?.hints?.learned(holdToStep10),
+          belowEditor: _hintCard(),
           onRepsSet: store.setReps,
           onKgSet: store.setKg,
           onFailedChanged: (bool _) => store.toggleFailed(),

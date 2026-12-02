@@ -17,6 +17,7 @@ import '../stores/entries_store.dart';
 import '../stores/exercise_art_store.dart';
 import '../stores/exercise_store.dart';
 import '../stores/goals_store.dart';
+import '../stores/hint_store.dart';
 import '../stores/import_store.dart';
 import '../stores/places_store.dart';
 import '../stores/plan_store.dart';
@@ -50,7 +51,10 @@ class AppDeps {
     required this.programs,
     required this.exercises,
     this.awake = const NoScreenAwake(),
+    this.hints,
   });
+
+  /// The in-app hints. Null: no hint shows.
 
   /// The gateway, for screens that follow one record (the session recap).
   final ConvexClient client;
@@ -96,5 +100,6 @@ class AppDeps {
   /// Keeps the screen on while the Start loader shows. A lease of the shared
   /// hold, so it cannot turn off the session countdown's hold.
   final ScreenAwake awake;
+  final HintStore? hints;
 
 }

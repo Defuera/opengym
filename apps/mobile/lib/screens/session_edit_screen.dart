@@ -161,6 +161,7 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
       measure: pick.timed ? measureTime : measureSets,
     );
     setState(() => _work.exercises.add(e));
+    widget.deps.exercises.ensure(pick.name);
   }
 
   Future<void> _pickDate() async {

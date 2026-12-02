@@ -141,12 +141,16 @@ class CoachFailedCard extends StatelessWidget {
     super.key,
     required this.message,
     required this.onRetry,
-    required this.onEmpty,
+    this.onEmpty,
+    this.emptyLabel = 'Start an empty session',
   });
 
   final String message;
   final VoidCallback onRetry;
-  final VoidCallback onEmpty;
+
+  /// The second way out. Null: the card has "Try again" only.
+  final VoidCallback? onEmpty;
+  final String emptyLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -165,12 +169,14 @@ class CoachFailedCard extends StatelessWidget {
             onPressed: onRetry,
             child: const Text('Try again'),
           ),
-          const SizedBox(height: 12),
-          OgButton(
-            key: const ValueKey<String>('coach-start-empty'),
-            onPressed: onEmpty,
-            child: const Text('Start an empty session'),
-          ),
+          if (onEmpty != null) ...<Widget>[
+            const SizedBox(height: 12),
+            OgButton(
+              key: const ValueKey<String>('coach-start-empty'),
+              onPressed: onEmpty,
+              child: Text(emptyLabel),
+            ),
+          ],
         ],
       ),
     );

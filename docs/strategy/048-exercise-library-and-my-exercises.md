@@ -4,7 +4,7 @@
 
 Accepted for the five requirement lines (the owner's words below). The design details are Proposed: the reviewer decided them with an outside model review. The owner has not confirmed them.
 
-Built so far: slice 1, the server only (this ADR, `backend/convex`). Not built: slice 2, the app (the exercise sheet from the picture, and the "My exercises" screen), and slice 3 (ids written on new session rows, limits by id).
+Built so far: slice 1, the server (`backend/convex`), and slice 2, the app (the exercise sheet and the "My exercises" screen, see the addendum below). Not built: slice 3 (ids written on new session rows, limits by id).
 
 Labels used below: **Verified** means read in source or run in a test. **Inferred** means reasoned, not checked. Nothing here was run against live data, a deployed backend or a real AI model.
 
@@ -81,3 +81,16 @@ The review also asked whether a separate `userExercises` table is needed. The re
 - Not run: any `npx convex` command, a deploy, the backfill on live data, a real provider call, the app. `_generated/api.d.ts` was edited by hand to list the new modules (as earlier commits did); the reviewer regenerates it on deploy.
 - The current app build keeps working unchanged: it asks for art by name, and the new tables fill alongside through `commands/exerciseArt:request`, `ensure` and the match job.
 - Order of the next work: slice 2 (app: the sheet from the picture and the "My exercises" screen), then slice 3 (the app writes ids on new session rows; limits by id).
+
+## Addendum: the app behaviour (slice 2)
+
+Status: Proposed. The reviewer and the agent decided these details. The owner has not confirmed them. Verified means a widget test or a screenshot test passes; nothing was run on a device, against the deployed backend or with a real coach call.
+
+- **The sheet.** A tap on the exercise picture in a session opens the exercise sheet for the logged name (`queries/userExercises:get` by `name`). The sheet shows the picture (a tap makes it big or small), the person's name, "The coach understands this as: <library name>" with the movement, or "The coach has no description of this exercise yet." when there is no exercise or no movement text. With `understanding` "ai" it has "Right" (`confirm`) and "This is not what I do". With "person" it has a quiet line "You confirmed this." and a "Change" link. It also has "My note" (`setNote`), "Rename" (`rename`, with the line that only the name changes) and the line that tells the person to swap the exercise in the session when they do something different from now on.
+- **No exercise yet.** When the server has no exercise for the name, the sheet asks for one with `ensure` and shows it when the live read answers. When the row has no exercise, the button reads "Describe it" and there is no "Right" (the server refuses `confirm` without an exercise).
+- **The correction.** "This is not what I do" and "Change" open one step with the chat composer (text, photos, voice). Send calls `define`; the coach loader shows while it works and waits for the link as the Start flow does. The answer shows up to 3 candidate cards and one card "A new exercise from your words" whose movement text the person can edit. A tap calls `correct` (`pick` or `make`). A failure shows "The coach did not answer." with "Try again" and "Change my words". The text the person wrote becomes `myNote` only when they pick the new exercise from their words and have no note yet (a failed note write is ignored; the correction stays).
+- **The picture while it changes.** After `correct` the sheet shows the item's picture (an earlier revision until the new one is ready) with a small "Drawing a new picture" note. The session keeps the picture by name.
+- **My exercises.** A row "My exercises" on About me opens the list: search, a "Not checked" filter (off at first), picture, name, library name when it differs, "n times, last <date>", a "Not checked" tag on guesses. "Possibly the same as <name>" has "Merge", which asks first and says which name stays (the one with more sessions, with a way to flip); then `merge`. A merged name shows in the kept exercise as "Also logged as", with "Separate" (`unmerge`, no question: it deletes nothing).
+- **Archive** is in the sheet ("Archive this exercise") and asks first. Its text says that the history stays and that typing the name again brings it back. No list of archived exercises is built.
+- **`ensure`** is called when a new name is added in a session or in the session edit screen. It never blocks the tap; a failed or offline call is kept and retried when the link comes back.
+- **Not built.** The recap of a finished session shows no exercise pictures, so it has no entry to the sheet. No way to see archived exercises. A merge in the list needs the other exercise in the same list.

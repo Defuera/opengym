@@ -288,6 +288,7 @@ class _SessionScreenState extends State<SessionScreen>
     }
     store.addExercise(pick.name,
         measure: pick.timed ? measureTime : measureSets);
+    deps?.exercises.ensure(pick.name); // fire and forget: never holds up the tap
   }
 
   @override

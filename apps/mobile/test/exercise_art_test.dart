@@ -85,6 +85,7 @@ void main() {
         places: base.places,
         art: ExerciseArtStore(client: fake, isConnected: () => true, imageFor: (String u) => MemoryImage(png)),
         programs: base.programs,
+        exercises: base.exercises,
       );
       d.store.begin(
         activity: 'Gym',
@@ -109,9 +110,12 @@ void main() {
       await t.tap(find.byKey(const ValueKey<String>('exercise-anim')));
       await t.pump(const Duration(milliseconds: 400));
       await settleImage(t);
-      expect(find.byKey(const ValueKey<String>('exercise-anim-large')), findsOneWidget);
-      expect(find.text('Leg Press'), findsNWidgets(3));
-      final Size big = t.getSize(find.byKey(const ValueKey<String>('exercise-anim-large')));
+      // A tap on the picture opens the exercise sheet (ADR-048), which shows the picture large.
+      expect(find.text('Exercise'), findsOneWidget);
+      expect(fake.calls, contains('ensureExercise:Leg Press'));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const ValueKey<String>('exercise-detail')), findsOneWidget);
+      final Size big = t.getSize(find.byKey(const ValueKey<String>('exercise-picture')));
       expect(big.width, lessThanOrEqualTo(320));
       expect(big.width, greaterThan(72));
       await t.pumpWidget(const SizedBox.shrink());

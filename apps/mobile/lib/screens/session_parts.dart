@@ -20,6 +20,7 @@ import '../widgets/set_list.dart';
 import '../widgets/time_list.dart';
 import 'comment_photos.dart';
 import 'comment_sheet.dart';
+import 'exercise_sheet.dart';
 
 /// Maps the active session's exercises onto the carousel.
 class ExerciseStrip extends StatelessWidget {
@@ -130,7 +131,7 @@ class SessionPanel extends StatelessWidget {
     return ExercisePanel(
       name: ex.name,
       hint: _hint(ex),
-      trailing: image == null ? null : _ArtThumb(name: ex.name, image: image),
+      trailing: image == null ? null : _ArtThumb(name: ex.name, image: image, deps: d),
       children: <Widget>[
         if (ex.isTime)
           TimeList(
@@ -206,32 +207,39 @@ String? _hint(Exercise ex) {
   return fresh;
 }
 
-/// The small picture at the right of the exercise title. A tap opens it large.
+/// The small picture at the right of the exercise title. A tap opens the
+/// exercise sheet (ADR-048), which shows the picture large. Without the app's
+/// stores ([deps] null) it opens the picture alone.
 class _ArtThumb extends StatelessWidget {
-  const _ArtThumb({required this.name, required this.image});
+  const _ArtThumb({required this.name, required this.image, this.deps});
 
   final String name;
   final ImageProvider image;
+  final AppDeps? deps;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       key: const ValueKey<String>('exercise-anim'),
       behavior: HitTestBehavior.opaque,
-      onTap: () => showOgSheet<void>(
-        context,
-        (BuildContext c) => Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 320),
-              child: ExerciseAnim(key: const ValueKey<String>('exercise-anim-large'), image: image),
-            ),
+      onTap: () => deps != null ? showExerciseSheet(context, deps!, name: name) : _showLarge(context),
+      child: ExerciseAnim(image: image, size: 72, square: true),
+    );
+  }
+
+  void _showLarge(BuildContext context) {
+    showOgSheet<void>(
+      context,
+      (BuildContext c) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: ExerciseAnim(key: const ValueKey<String>('exercise-anim-large'), image: image),
           ),
         ),
-        title: name,
       ),
-      child: ExerciseAnim(image: image, size: 72, square: true),
+      title: name,
     );
   }
 }

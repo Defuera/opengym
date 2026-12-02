@@ -18,6 +18,7 @@ import '../widgets/segmented_toggle.dart';
 import 'about_preferences.dart';
 import 'limit_detail_screen.dart';
 import 'part_chat.dart';
+import 'my_exercises_screen.dart';
 import 'program_screen.dart';
 import 'program_text.dart';
 
@@ -133,6 +134,16 @@ class _AboutMeScreenState extends State<AboutMeScreen> {
               child: NewKindRow(
                 label: 'New program',
                 onTap: () => openProgramChat(Navigator.of(context), d),
+              ),
+            ),
+            const SizedBox(height: 10),
+            KeyedSubtree(
+              key: const ValueKey<String>('my-exercises-row'),
+              child: NewKindRow(
+                label: 'My exercises',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (BuildContext c) => MyExercisesScreen(deps: d),
+                )),
               ),
             ),
           ],

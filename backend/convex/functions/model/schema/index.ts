@@ -9,3 +9,4 @@ export * from "./limits";
 export * from "./entry";
 export * from "./program";
 export * from "./tracker";
+export * from "./exercise";

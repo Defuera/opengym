@@ -21,12 +21,16 @@ const words = (name: string): string[] =>
     .filter(Boolean)
     .map((w) => (w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w));
 
-const norm = (name: string): string => words(name).join(" ");
+/** The folded form of a name: punctuation and a plural s dropped. Near-equal names have the same folded form. Never a key (use `artKey`). */
+export const norm = (name: string): string => words(name).join(" ");
 
-/** Candidates by word overlap of normalised names; an exact normalised match goes first. [] when no word overlaps. */
-export function shortlist(name: string, exercises: SourceExercise[], n = 12): SourceExercise[] {
+/**
+ * Candidates by word overlap of normalised names; an exact normalised match goes first. [] when no word overlaps.
+ * `description` (the person's own words about the exercise, optional) adds its words to the search; only the name can make an exact match.
+ */
+export function shortlist(name: string, exercises: SourceExercise[], n = 12, description = ""): SourceExercise[] {
   const target = norm(name);
-  const wanted = new Set(words(name));
+  const wanted = new Set([...words(name), ...words(description)]);
   const scored = exercises
     .map((e, i) => {
       const w = words(e.name);

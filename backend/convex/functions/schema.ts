@@ -5,6 +5,7 @@ import { placeChangeFields, placeFields } from "./lib/placeFields";
 import { trackerDayFields, trackerWorkoutFields } from "./lib/trackerFields";
 import { programFields, proposalFields, threadAbout } from "./lib/programFields";
 import { aiUsageFields } from "./lib/usageFields";
+import { exerciseFields, userExerciseFields } from "./lib/exerciseFields";
 import { plannedSet, skippedExercise, previousPlan, startProposal, startStatus, dashboardDays, feeling, limitRule, limitStatus, fileKind, threadStatus, goalKind, goalStatus, importCounts, importStatus, itemSource, moduleSpec, parseState, planExercise, prediction, proposalSource } from "./lib/validators";
 
 /** One logged set. `reps` = completed reps; `failed` = one more rep was tried and not completed. */
@@ -249,11 +250,24 @@ export default defineSchema({
     shift: v.optional(v.object({ dx: v.number(), dy: v.number() })),
     tries: v.optional(v.number()),
     error: v.optional(v.string()),
+    // The library exercise this picture shows, and its `rev` when the picture was made (ADR-048). Absent on a name-keyed row not yet attached.
+    exerciseId: v.optional(v.string()),
+    rev: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_key", ["key"])
-    .index("by_updatedAt", ["updatedAt"]),
+    .index("by_updatedAt", ["updatedAt"])
+    .index("by_exercise", ["exerciseId", "rev"]),
+  // The central exercise library (ADR-048). Shared, except a row with `ownerUserId`: private to that person (personal data; never read for another user).
+  exercises: defineTable(exerciseFields)
+    .index("by_exerciseId", ["exerciseId"])
+    .index("by_sourceId", ["sourceId"])
+    .index("by_owner", ["ownerUserId", "exerciseId"]),
+  // The exercises one person does (ADR-048): their name, their words, what the app understands each to be. Written by commands/userExercises and the match job.
+  userExercises: defineTable({ ...userExerciseFields, ...ownedBy })
+    .index("by_user_and_userExerciseId", ["userId", "userExerciseId"])
+    .index("by_user_and_exerciseId", ["userId", "exerciseId"]),
   // Tracker readings from the phone's health store (ADR-036). Written only by commands/tracker:sync. Never sessions, never written by an AI job.
   trackerDays: defineTable({ ...trackerDayFields, updatedAt: v.number(), ...ownedBy }).index("by_user_and_date", ["userId", "date"]),
   trackerWorkouts: defineTable({ ...trackerWorkoutFields, updatedAt: v.number(), ...ownedBy })

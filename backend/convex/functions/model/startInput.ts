@@ -11,6 +11,7 @@ import { rulesPlan } from "./rules/planner";
 import type { ContextItem, Entry, Goal, LimitForAi, PlanDraft, Session } from "./schema";
 import type { TrackerForCoach } from "./trackerForCoach";
 import { activityKey } from "./sessionShape";
+import type { KnownInfo } from "./userExercises";
 
 /** What the start request holds (the fields the input reads). */
 export interface StartDoc {
@@ -39,6 +40,8 @@ export interface StartData {
   timeZone?: string;
   /** What the person answered the coach after their last sessions (ADR-041). */
   afterSession?: AfterSession[];
+  /** The person's own exercise names, movements and notes per logged name (ADR-048). */
+  known?: Map<string, KnownInfo>;
 }
 
 /**
@@ -66,7 +69,7 @@ export function buildStartInput(doc: StartDoc, d: StartData) {
     placesTheCoachKnows,
     ...(programs.length > 0 ? { programsThePersonFollows: programs } : {}),
     fociTheUserUses,
-    picture: coachPicture(d.sessions, [...d.goals].sort((x, y) => x.createdAt - y.createdAt), d.context, d.limits, d.entries, d.now, d.tracker, d.timeZone, d.afterSession),
+    picture: coachPicture(d.sessions, [...d.goals].sort((x, y) => x.createdAt - y.createdAt), d.context, d.limits, d.entries, d.now, d.tracker, d.timeZone, d.afterSession, d.known),
     limits: d.limits,
   };
   return { job, known, text: doc.text ?? "", name: doc.name ?? null, rules };

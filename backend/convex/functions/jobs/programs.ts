@@ -4,6 +4,7 @@ import { internalAction, internalMutation, internalQuery } from "../_generated/s
 import { providerFor, runAiJob } from "../lib/ai";
 import { userTimezone } from "../lib/timezoneDb";
 import { PROGRAM_BUILD_BUDGET_MS } from "../lib/constants";
+import { knownExercises } from "../lib/userExercisesRead";
 import { loadAttachment } from "../lib/files";
 import { attachmentsForPrompt } from "../model/attachedFiles";
 import { allGoals, allSessions } from "../lib/db";
@@ -30,7 +31,7 @@ export const input = internalQuery({
     const limits = await limitsForAi(ctx, userId);
     const goals = (await allGoals(ctx, userId)).filter((g) => g.status === "active").sort((a, b) => a.createdAt - b.createdAt);
     // The picture of the user is the same one the session coach reads; only the parts a program needs are kept.
-    const picture = coachPicture(await allSessions(ctx, userId), goals, [], limits, [], now, undefined, tz);
+    const picture = coachPicture(await allSessions(ctx, userId), goals, [], limits, [], now, undefined, tz, undefined, await knownExercises(ctx, userId));
     const prev = doc.ask.previousProposalId ? await proposalByProposalId(ctx, userId, doc.ask.previousProposalId) : null;
     const program = doc.target.id !== undefined ? await programByProgramId(ctx, userId, doc.target.id) : null;
     return {

@@ -10,6 +10,7 @@ import { coachPicture } from "./coachPicture";
 import { type TrackerForCoach, trackerForPrompt } from "../../trackerForCoach";
 import type { PlanInput } from "./planSession";
 import type { ChatLine } from "../../sessionChat";
+import type { KnownInfo } from "../../userExercises";
 import type { ReviewInput } from "./reviewSession";
 import type { KnownActivity } from "./shared";
 
@@ -69,9 +70,9 @@ export function buildDashboardInput(all: Session[], goals: Goal[], context: Cont
  * Review (ADR-041): the facts of the session, made in code from the FULL history `all`, the limits, and, when the caller gives the goals
  * and notes, the picture of the person as it was just before the session started (the review reads goals, notes and tracker of it).
  */
-export function buildReviewInput(all: Session[], session: Session, limits: LimitForAi[] = [], about?: { goals: Goal[]; context: ContextItem[]; tracker?: TrackerForCoach; timeZone?: string; entries?: FactsEntry[]; programs?: ProgramForCoach[]; sessionChat?: ChatLine[] }): ReviewInput {
+export function buildReviewInput(all: Session[], session: Session, limits: LimitForAi[] = [], about?: { goals: Goal[]; context: ContextItem[]; tracker?: TrackerForCoach; timeZone?: string; entries?: FactsEntry[]; programs?: ProgramForCoach[]; sessionChat?: ChatLine[]; known?: Map<string, KnownInfo> }): ReviewInput {
   const earlier = all.filter((s) => s.id !== session.id && s.endedAt <= session.startedAt);
-  const picture = about ? coachPicture(earlier, [...about.goals].sort((x, y) => x.createdAt - y.createdAt), about.context, limits, [], session.startedAt, about.tracker, about.timeZone) : undefined;
+  const picture = about ? coachPicture(earlier, [...about.goals].sort((x, y) => x.createdAt - y.createdAt), about.context, limits, [], session.startedAt, about.tracker, about.timeZone, undefined, about.known) : undefined;
   const facts = reviewFacts(all, session, { ...(about?.timeZone ? { timeZone: about.timeZone } : {}), ...(about?.entries ? { entries: about.entries } : {}), ...(about?.programs ? { programs: about.programs } : {}) });
   return { facts, ...(about?.sessionChat?.length ? { sessionChat: about.sessionChat } : {}), limits, ...(picture ? { picture } : {}), ...(about?.timeZone ? { timeZone: about.timeZone } : {}) };
 }

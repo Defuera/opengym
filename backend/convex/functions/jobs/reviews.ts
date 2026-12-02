@@ -9,6 +9,7 @@ import { liveProgramDocs } from "../lib/programsDb";
 import { limitsForAi } from "../lib/limitsDb";
 import { sessionChatOf } from "../lib/sessionChatDb";
 import { proposalSource } from "../lib/validators";
+import { knownExercises } from "../lib/userExercisesRead";
 import { buildReviewInput } from "../model/ai/jobs/inputs";
 import { reviewSessionJob } from "../model/ai/jobs/reviewSession";
 import { finalizeReview } from "../model/proposals";
@@ -21,7 +22,7 @@ export const input = internalQuery({
     const tz = await userTimezone(ctx, userId);
     // The entries of the day of the session (the body log of the day is part of the facts) and the programs of the person.
     const entries = doc ? (await liveEntryDocs(ctx, userId, { order: "asc", from: doc.startedAt - 86_400_000, to: doc.endedAt + 86_400_000, limit: 100 })).map((e) => ({ kind: e.read?.kind ?? "", text: e.text, at: e.at, madeSession: e.read?.made?.sessionId !== undefined })) : [];
-    return doc ? buildReviewInput(await allSessions(ctx, userId), toSession(doc), await limitsForAi(ctx, userId), { goals: await allGoals(ctx, userId), context: await allContext(ctx, userId), tracker: await coachTracker(ctx, userId, doc.startedAt, tz), timeZone: tz, entries, programs: await liveProgramDocs(ctx, userId), sessionChat: await sessionChatOf(ctx, userId, sessionId) }) : null;
+    return doc ? buildReviewInput(await allSessions(ctx, userId), toSession(doc), await limitsForAi(ctx, userId), { goals: await allGoals(ctx, userId), context: await allContext(ctx, userId), tracker: await coachTracker(ctx, userId, doc.startedAt, tz), timeZone: tz, entries, programs: await liveProgramDocs(ctx, userId), sessionChat: await sessionChatOf(ctx, userId, sessionId), known: await knownExercises(ctx, userId) }) : null;
   },
 });
 

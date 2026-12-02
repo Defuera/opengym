@@ -237,13 +237,16 @@ describe("commands/voice:transcribe (the text for the text field)", () => {
   const fileRows = () => t.run((c) => c.db.query("files").collect());
   const blobs = () => t.run((c) => c.db.system.query("_storage").collect());
 
-  it("returns the text, stores no message, and removes the audio file and blob", async () => {
+  it("returns the text, stores no message, and removes the audio file and blob 7 days later", async () => {
     vi.stubEnv("AI_PROVIDER", "mock");
     await create();
     await upload("f1");
     expect(await ask()).toEqual({ ok: true, text: MOCK_TRANSCRIPT });
     expect(await messages()).toHaveLength(0);
     expect(await thread()).toMatchObject({ status: "idle", pending: 0 });
+    expect(await fileRows()).toHaveLength(1);
+    vi.advanceTimersByTime(7 * 24 * 60 * 60 * 1000 + 1000);
+    await t.finishInProgressScheduledFunctions();
     expect(await fileRows()).toHaveLength(0);
     expect(await blobs()).toHaveLength(0);
   });

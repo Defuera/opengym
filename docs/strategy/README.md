@@ -63,3 +63,4 @@ This directory holds the Architecture Decision Records (ADRs) for Gym Days (Open
 | [046](046-no-session-made-by-code.md) | No Session Is Made by Code; the Coach Gets 120 Seconds and a Real Retry | Rule Accepted (owner), details Proposed (supersedes the fallback of 004 for sessions) |
 | [047](047-get-ready-before-a-timed-set.md) | A 3-Second Get-Ready Countdown Before a Timed Set | Countdown Accepted (owner), details Proposed |
 | [048](048-exercise-library-and-my-exercises.md) | An Exercise Library, and My Exercises With the Person's Own Names and Words | Requirement Accepted (owner), design Proposed |
+| [049](049-hints-in-the-app.md) | Hints in the App | System and first hint Accepted (owner), details Proposed |

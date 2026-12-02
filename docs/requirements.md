@@ -67,6 +67,7 @@ conversation (A01–A16). Wording is kept close to his.
 - R30 Reorder, discard, add from that list
 - R31 Every action one or two clicks
 - Confirmed 2026-11-27, the owner's words (with a screenshot of the set editor): "When I long press to increase reps or weight, I want you to start adding 10 kilos or reps, and then until I release 10, 10, 10, 10." A long press on + or − of reps or kilograms steps by 10 and repeats until release.
+- Confirmed 2026-12-02, the owner's words: "Also, I want to build any hints in the app. For example, if we notice that user clicks a lot increasing reps or weight, we want to give him a hint that he can do a long tap to increase by 10." The app shows a short hint when it notices the person does something the slow way; the first hint tells about press and hold on + and −.
 
 ## Chat
 - R32 Chat mode for advice

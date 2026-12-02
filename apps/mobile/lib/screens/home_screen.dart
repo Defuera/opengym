@@ -44,7 +44,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     final AppDeps d = widget.deps;
-    _all = Listenable.merge(<Listenable>[d.store, d.connection, d.dashboard, d.reviews, d.outbox, d.entries, d.goals]);
+    _all = Listenable.merge(<Listenable>[d.store, d.connection, d.dashboard, d.reviews, d.outbox, d.entries, d.goals, d.trackerWriter]);
     // The dashboard is a live subscription: no refresh, no load on connect.
     d.dashboard.select(_period);
     // The review of the latest session shows from the start. A session that
@@ -110,6 +110,7 @@ class _HomeScreenState extends State<HomeScreen> {
       entries: d.entries.entries,
       onOpenEntry: _openEntry,
       onOpenSession: _openSession,
+      writtenIds: d.trackerWriter.writtenIds,
       nowMs: widget.nowMs,
     );
   }

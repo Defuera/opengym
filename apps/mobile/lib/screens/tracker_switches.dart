@@ -23,6 +23,10 @@ String lastSyncText(TrackerPrefsState s) {
   return 'Sent ${trackerDate(at)}, $time: ${_plural(s.lastDays, 'day', 'days')} and ${_plural(s.lastWorkouts, 'workout', 'workouts')}.';
 }
 
+/// "42 of 45 sessions written to Health".
+String writtenCountText(({int written, int total}) c, String store) =>
+    '${c.written} of ${_plural(c.total, 'session', 'sessions')} written to $store';
+
 String? _outcomeText(SyncOutcome? o) {
   switch (o) {
     case SyncOutcome.noPermission:
@@ -65,7 +69,7 @@ class _TrackerSwitchesState extends State<TrackerSwitches> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge(<Listenable>[widget.sync, widget.sync.settings]),
+      listenable: Listenable.merge(<Listenable>[widget.sync, widget.sync.settings, widget.writer]),
       builder: (BuildContext context, Widget? _) {
         final TrackerPrefsState s = widget.sync.state;
         final String? note = _outcomeText(widget.sync.lastOutcome);
@@ -98,6 +102,8 @@ class _TrackerSwitchesState extends State<TrackerSwitches> {
               value: s.writeOn,
               onChanged: _write,
             ),
+            if (s.writeOn)
+              Text(writtenCountText(widget.writer.counts, widget.store), key: const ValueKey<String>('tracker-written-count'), style: OG.muted(size: 14)),
             if (_writeNote != null) Text(_writeNote!, key: const ValueKey<String>('tracker-write-note'), style: OG.muted(size: 14)),
           ],
         );

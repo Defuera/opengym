@@ -54,7 +54,11 @@ class HomeRecent extends StatelessWidget {
     this.onOpenSession,
     this.title = 'Recent',
     this.limit = 5,
+    this.writtenIds = const <String>{},
   });
+
+  /// Ids of sessions written to the health store; their rows show an icon.
+  final Set<String> writtenIds;
 
   final List<Session> sessions;
   final List<LogEntry> entries;
@@ -111,6 +115,7 @@ class HomeRecent extends StatelessWidget {
       title: s.type,
       tag: s.focus,
       subtitle: whenLabel(s.endedAt ?? s.startedAt),
+      written: writtenIds.contains(s.id),
       onTap: onOpenSession == null ? null : () => onOpenSession!(s),
       trailing: gym ? _gymTrailing(n, timed) : _activityTrailing(s),
     );

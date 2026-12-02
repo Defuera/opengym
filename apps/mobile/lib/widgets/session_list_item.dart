@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'written_icon.dart';
 
 /// Row for a past session. Line 1: bold title and the tag. Line 2: muted
 /// subtitle on the left, muted trailing text on the right.
@@ -12,7 +13,11 @@ class SessionListItem extends StatelessWidget {
     required this.trailing,
     this.tag,
     this.onTap,
+    this.written = false,
   });
+
+  /// The session is saved in the phone's health store: a small quiet icon.
+  final bool written;
 
   /// Opens the session. Null: the row is not tappable.
   final VoidCallback? onTap;
@@ -74,6 +79,10 @@ class SessionListItem extends StatelessWidget {
                 child: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: OG.muted()),
               ),
               const SizedBox(width: 12),
+              if (written) ...<Widget>[
+                const WrittenIcon(),
+                const SizedBox(width: 8),
+              ],
               Text(trailing, style: OG.muted()),
             ],
           ),

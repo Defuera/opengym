@@ -25,6 +25,7 @@ class HomeSummary extends StatelessWidget {
     this.entries = const <LogEntry>[],
     this.onOpenEntry,
     this.onOpenSession,
+    this.writtenIds = const <String>{},
     this.nowMs,
   });
 
@@ -42,6 +43,9 @@ class HomeSummary extends StatelessWidget {
   final List<LogEntry> entries;
   final ValueChanged<LogEntry>? onOpenEntry;
   final ValueChanged<Session>? onOpenSession;
+
+  /// Ids of sessions written to the health store (an icon on their rows).
+  final Set<String> writtenIds;
 
   /// The clock; null is the real time.
   final int? nowMs;
@@ -143,6 +147,7 @@ class HomeSummary extends StatelessWidget {
             entries: entries,
             onOpenEntry: onOpenEntry,
             onOpenSession: onOpenSession,
+            writtenIds: writtenIds,
           ),
       ],
     );

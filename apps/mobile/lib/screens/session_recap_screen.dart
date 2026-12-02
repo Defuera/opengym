@@ -16,6 +16,7 @@ import '../widgets/og_icon_button.dart';
 import '../widgets/recap_exercise_card.dart';
 import '../widgets/sheet_link.dart';
 import '../widgets/review_card.dart';
+import '../widgets/written_icon.dart';
 import 'chat_screen.dart';
 import 'comment_photos.dart';
 import 'entry_screen.dart';
@@ -124,7 +125,7 @@ class _SessionRecapScreenState extends State<SessionRecapScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge(<Listenable>[widget.deps.store, widget.deps.entries, _review, _load]),
+      listenable: Listenable.merge(<Listenable>[widget.deps.store, widget.deps.entries, widget.deps.trackerWriter, _review, _load]),
       builder: (BuildContext context, Widget? child) {
         final Session? s = widget.deps.store.sessionById(widget.sessionId);
         return Scaffold(
@@ -140,6 +141,10 @@ class _SessionRecapScreenState extends State<SessionRecapScreen> {
                     ),
                     const SizedBox(width: 12),
                     Expanded(child: Text('Session', style: OG.display(32))),
+                    if (s != null && widget.deps.trackerWriter.isWritten(s.id)) ...<Widget>[
+                      const WrittenIcon(size: 20),
+                      const SizedBox(width: 8),
+                    ],
                     if (s != null)
                       OgIconButton(
                         key: const ValueKey<String>('recap-menu'),

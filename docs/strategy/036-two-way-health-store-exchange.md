@@ -99,3 +99,32 @@ Everything else is as before: once per session id, the own-writes filter (the pa
 - NOT VERIFIED: whether Health Connect shows the notes and the segments in its own screens.
 - Inferred: a retry with the same `clientRecordId` replaces the record rather than duplicating it (from the `Metadata` documentation).
 - Inferred: segment types in the notes and map suit the owner's exercise names.
+
+## Addendum 2026-12-02 (second): backfill and a "written" icon
+
+The owner said: "Can we display a little synced icon on every synced session? And please make sure that all the sessions are synced." Reading of "synced": a session written to the health store. This is the agent's reading, not the owner's words. Sessions are already synced to the server by the outbox; that is not what is shown.
+
+**Backfill.** Before, only a session finished while the switch was on was written. Now `TrackerWriter.backfill()` writes every finished session that is not remembered as written and that `workoutWriteFor` accepts. It runs:
+
+- when the switch is turned on, after the write permission is given (not awaited by the switch);
+- at every app start while the switch is on (`compose.dart`, after the settings load);
+- when the app connects to the server (`connection.onConnected`), because sessions from the server may arrive after the start.
+
+Sessions go oldest first, one after another, off the tap path. A failure or refusal on one session does not stop the rest; that session is not remembered, so the next run tries it again. Two calls at once share one run, and a session being written is skipped by the other path (finishing a session while a backfill runs). Turning the switch off stops a run. The once-per-session rule stands: an id that is remembered is never written again.
+
+**Never written.** A session logged as one text (start and end are the same moment), a session without an end, with an end not after the start, or longer than 12 hours (`workoutWriteFor` returns null). Sessions the plugin wrote earlier without sets are remembered as written and are NOT rewritten: a rewrite would make a second workout (iPhone has no record id; Health Connect would replace by `clientRecordId` only on the segment path, inferred). The number of remembered ids is raised from 500 to 5000, because a forgotten id would make the backfill write that session again.
+
+**Icon.** A small quiet cloud-with-check icon (`WrittenIcon`, tooltip and semantics label "Written to Health") on each session row of the Recent list, and in the recap header, when the session id is remembered as written. The writer is a `ChangeNotifier` that forwards changes of the tracker settings, so the icon appears when a write finishes. The Trackers screen shows one muted line under the switch, such as "42 of 45 sessions written to Health Connect": written sessions over the sessions the app can write plus those already written. The server-built "recent sessions" dashboard module has no session id and shows no icon.
+
+**Bet.**
+
+- Metric: share of the owner's finished sessions that are written to Health.
+- Before: unknown; at most the sessions finished since he turned the switch on.
+- Expected: all sessions that have real times.
+- Read date: 2026-12-15, from the count line on the Trackers screen (ask the owner).
+
+**Not verified.**
+
+- NOT VERIFIED: nothing ran on a real phone.
+- NOT VERIFIED: whether Health Connect accepts, or the Google Health app shows, workouts dated far in the past.
+- A tracker (watch) workout of the same time is not removed, so Health may show two workouts for one past session.

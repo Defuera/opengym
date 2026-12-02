@@ -79,8 +79,10 @@ Future<AppDeps> compose() async {
     settings: trackerSettings,
     isConnected: () => connection.connected,
   );
-  final TrackerWriter trackerWriter = TrackerWriter(source: trackerSource, settings: trackerSettings);
+  final TrackerWriter trackerWriter = TrackerWriter(source: trackerSource, settings: trackerSettings, sessions: () => store.sessions);
   await trackerSettings.load();
+  // Sessions never written (finished before the switch was on) go to the store now, in the background.
+  unawaited(trackerWriter.backfill());
 
   final SessionSync sessions = SessionSync(client: client, store: store, outbox: outbox);
   // The open session: saved on the phone first, then kept the same on the server (ADR-028).
@@ -95,6 +97,7 @@ Future<AppDeps> compose() async {
     unawaited(outbox.flush());
     unawaited(openSession.flush());
     unawaited(trackerSync.sync());
+    unawaited(trackerWriter.backfill());
     exercises.retryPending();
   };
 

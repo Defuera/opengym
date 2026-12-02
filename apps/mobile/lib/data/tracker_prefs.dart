@@ -58,8 +58,9 @@ class SharedPrefsTrackerPrefs implements TrackerPrefs {
   static const String _workouts = 'opengym-tracker-last-workouts';
   static const String _written = 'opengym-tracker-written';
 
-  /// Kept short: a session older than this is never written anyway.
-  static const int writtenMax = 500;
+  /// The most ids kept. Past this the oldest are forgotten, and a forgotten
+  /// session would be written again by the backfill.
+  static const int writtenMax = 5000;
 
   @override
   Future<TrackerPrefsState> load() async {

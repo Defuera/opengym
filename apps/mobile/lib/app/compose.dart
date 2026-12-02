@@ -10,6 +10,7 @@ import '../data/tracker_sync.dart';
 import '../data/tracker_writer.dart';
 import '../data/audio_timer_cues.dart';
 import '../data/local_countdown_signal.dart';
+import '../data/screen_awake.dart';
 import '../data/wakelock_screen_awake.dart';
 import '../data/pickers.dart';
 import '../data/voice_recorder.dart';
@@ -43,12 +44,15 @@ Future<AppDeps> compose() async {
   final SwitchableConvexClient client = SwitchableConvexClient(
     (String url, String token) => DartvexConvexClient.connect(url: url, token: token),
   );
+  // One hold on the screen, shared: the session countdown and the Start loader
+  // each take a lease, so one cannot turn off the other's hold.
+  final ScreenAwakeHub awakeHub = ScreenAwakeHub(const WakelockScreenAwake());
   final AppStore store = AppStore(
     SharedPrefsSessionRepository(),
     countdown: CountdownStore(
       signal: LocalCountdownSignal(),
       cues: AudioTimerCues(),
-      awake: const WakelockScreenAwake(),
+      awake: awakeHub.lease(),
     ),
   );
   await store.load();
@@ -180,6 +184,7 @@ Future<AppDeps> compose() async {
     art: art,
     programs: programs,
     exercises: exercises,
+    awake: awakeHub.lease(),
   );
 
   // Do not wait for the network: the app opens straight away.

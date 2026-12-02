@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opengym/app/deps.dart';
 import 'package:opengym/data/convex_client.dart';
+import 'package:opengym/data/screen_awake.dart';
 import 'package:opengym/models.dart';
 import 'package:opengym/screens/home_screen.dart';
 
@@ -58,11 +59,12 @@ Future<(FakeConvexClient, AppDeps)> openHome(
   WidgetTester t, {
   bool connected = true,
   List<Session>? sessions,
+  ScreenAwake awake = const NoScreenAwake(),
 }) async {
   final FakeConvexClient fake = FakeConvexClient();
   fake.plans[FakeConvexClient.planKey(activity: 'Gym', focus: 'Upper')] =
       Live<Stored<Plan>>(const Stored<Plan>(sheetPlan, stored: true, source: 'ai'));
-  final AppDeps d = await testDeps(fake, connected: connected, sessions: sessions ?? sheetLog);
+  final AppDeps d = await testDeps(fake, connected: connected, sessions: sessions ?? sheetLog, awake: awake);
   await t.pumpWidget(MaterialApp(home: HomeScreen(deps: d)));
   await t.pump();
   return (fake, d);

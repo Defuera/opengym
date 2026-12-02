@@ -9,7 +9,9 @@ import 'package:opengym/models.dart';
 import 'package:opengym/screens/activity_log_form.dart';
 import 'package:opengym/screens/session_screen.dart';
 import 'package:opengym/widgets/og_button.dart';
+import 'package:opengym/data/screen_awake.dart';
 import 'support/fake_convex_client.dart';
+import 'support/fake_timer_cues.dart';
 import 'support/sheet_fixtures.dart';
 
 const StartProposal _legs = StartProposal(
@@ -225,6 +227,47 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('The coach did not answer. No session was made.'), findsOneWidget);
     expect(d.store.active, isNull);
+  });
+
+  group('screen awake', () {
+    testWidgets('held while the loader shows, released on failure', (WidgetTester t) async {
+      final FakeScreenAwake awake = FakeScreenAwake();
+      final (FakeConvexClient fake, AppDeps _) = await openHome(t, awake: awake);
+      await openStart(t);
+      expect(awake.on, isFalse);
+      await pickAndStart(t, 'Gym');
+      expect(find.textContaining('Preparing'), findsOneWidget);
+      expect(awake.on, isTrue);
+      fake.answerStart(StartRequest(requestId: fake.lastStartId, status: 'failed'));
+      await t.pumpAndSettle();
+      expect(find.text('The coach did not answer. No session was made.'), findsOneWidget);
+      expect(awake.on, isFalse);
+    });
+
+    testWidgets('released when "Start empty now" is pressed', (WidgetTester t) async {
+      final FakeScreenAwake awake = FakeScreenAwake();
+      await openHome(t, awake: awake);
+      await openStart(t);
+      await pickAndStart(t, 'Gym');
+      expect(awake.on, isTrue);
+      await t.tap(find.text('Start empty now'));
+      await t.pumpAndSettle();
+      expect(awake.on, isFalse);
+    });
+
+    test('one lease cannot turn off the hold of another', () async {
+      final FakeScreenAwake inner = FakeScreenAwake();
+      final ScreenAwakeHub hub = ScreenAwakeHub(inner);
+      final ScreenAwake a = hub.lease();
+      final ScreenAwake b = hub.lease();
+      await a.enable();
+      await b.enable();
+      await b.disable();
+      expect(inner.on, isTrue);
+      await a.disable();
+      expect(inner.on, isFalse);
+      expect(inner.calls, <String>['enable', 'disable']);
+    });
   });
 
   group('link not up when Start is pressed', () {

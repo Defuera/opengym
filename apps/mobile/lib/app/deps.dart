@@ -1,5 +1,6 @@
 import '../data/convex_client.dart';
 import '../data/pickers.dart';
+import '../data/screen_awake.dart';
 import '../data/tracker_source.dart';
 import '../data/tracker_sync.dart';
 import '../data/tracker_writer.dart';
@@ -48,6 +49,7 @@ class AppDeps {
     required this.art,
     required this.programs,
     required this.exercises,
+    this.awake = const NoScreenAwake(),
   });
 
   /// The gateway, for screens that follow one record (the session recap).
@@ -90,5 +92,9 @@ class AppDeps {
 
   /// The person's own exercises: names, notes, what the coach understands (ADR-048).
   final ExerciseStore exercises;
+
+  /// Keeps the screen on while the Start loader shows. A lease of the shared
+  /// hold, so it cannot turn off the session countdown's hold.
+  final ScreenAwake awake;
 
 }

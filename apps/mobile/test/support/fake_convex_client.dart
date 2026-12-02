@@ -632,6 +632,23 @@ class FakeConvexClient implements ConvexClient {
   Stream<StartRequest?> watchStartRequest(String requestId) =>
       startRequests.putIfAbsent(requestId, () => Live<StartRequest?>()).stream();
 
+  /// What a one-shot read of a start request returns (default: what the live
+  /// stream holds). [readStartError] makes the read throw.
+  final List<String> startReads = <String>[];
+  Object? readStartError;
+  StartRequest? Function(String requestId)? readStartOverride;
+
+  @override
+  Future<StartRequest?> readStartRequest(String requestId) async {
+    startReads.add(requestId);
+    final Object? e = readStartError;
+    if (e != null) {
+      throw e;
+    }
+    final StartRequest? Function(String)? o = readStartOverride;
+    return o != null ? o(requestId) : startRequests[requestId]?.value;
+  }
+
   @override
   Stream<Stored<Dashboard>> watchDashboard(int days) =>
       dashboards.putIfAbsent(days, () => Live<Stored<Dashboard>>()).stream();

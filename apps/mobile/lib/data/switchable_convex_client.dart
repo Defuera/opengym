@@ -204,6 +204,15 @@ class SwitchableConvexClient implements ConvexClient {
       _proxy((ConvexClient c) => c.watchStartRequest(requestId));
 
   @override
+  Future<StartRequest?> readStartRequest(String requestId) {
+    final ConvexClient? c = _inner;
+    if (c == null) {
+      return Future<StartRequest?>.error(const ConvexCallException.notConfigured());
+    }
+    return c.readStartRequest(requestId);
+  }
+
+  @override
   Future<void> requestStart({
     required String requestId,
     String? name,

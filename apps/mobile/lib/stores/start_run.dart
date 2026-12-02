@@ -11,6 +11,11 @@ import '../planner.dart';
 /// null on a failed request, a send error, or [budget] running out. It never
 /// throws. [cancel] stops watching; [result] then stays unfinished.
 ///
+/// The live subscription alone is not enough: a phone can be paused and then
+/// never gets the update. So after the request is sent the run also reads the
+/// request every [pollEvery] ([StartRequest] `ready` or `failed` from a read
+/// ends the run like the subscription does). A read that throws is ignored.
+///
 /// After [budget] ran out the run keeps watching ([gaveUp] is true): an answer
 /// that comes later completes [late], so the session screen can offer it.
 class StartRun {
@@ -22,12 +27,18 @@ class StartRun {
     String? previousRequestId,
     List<Map<String, dynamic>>? previousPlan,
     required Duration budget,
+    this.pollEvery = const Duration(seconds: 5),
   }) : requestId = newId() {
     _timer = Timer(budget, _giveUp);
     _start(client, name, text, feedback, previousRequestId, previousPlan);
   }
 
   final String requestId;
+
+  /// How often the request is read, besides the live subscription.
+  final Duration pollEvery;
+  Timer? _poller;
+  bool _polling = false;
   final Completer<StartProposal?> _done = Completer<StartProposal?>();
   StreamSubscription<StartRequest?>? _sub;
   Timer? _timer;
@@ -55,20 +66,7 @@ class StartRun {
     try {
       // Listen first, so an answer cannot be missed.
       _sub = client.watchStartRequest(requestId).listen(
-        (StartRequest? r) {
-          if (r == null || r.pending) {
-            return;
-          }
-          final StartProposal? p = r.status == 'ready' ? r.proposal : null;
-          if (_gaveUp) {
-            _sub?.cancel();
-            if (p != null && !_cancelled && !_late.isCompleted) {
-              _late.complete(p);
-            }
-            return;
-          }
-          _finish(p);
-        },
+        _onRequest,
         onError: (Object e) => _finish(null),
       );
       await client.requestStart(
@@ -79,8 +77,42 @@ class StartRun {
         previousRequestId: previousRequestId,
         previousPlan: previousPlan,
       );
+      if (!_cancelled && (!_done.isCompleted || _gaveUp)) {
+        _poller = Timer.periodic(pollEvery, (_) => _poll(client));
+      }
     } catch (_) {
       _finish(null);
+    }
+  }
+
+  /// An answer from the subscription or from a poll.
+  void _onRequest(StartRequest? r) {
+    if (_cancelled || r == null || r.pending) {
+      return;
+    }
+    final StartProposal? p = r.status == 'ready' ? r.proposal : null;
+    if (_gaveUp) {
+      _sub?.cancel();
+      _poller?.cancel();
+      if (p != null && !_late.isCompleted) {
+        _late.complete(p);
+      }
+      return;
+    }
+    _finish(p);
+  }
+
+  Future<void> _poll(ConvexClient client) async {
+    if (_polling || _cancelled) {
+      return;
+    }
+    _polling = true;
+    try {
+      _onRequest(await client.readStartRequest(requestId));
+    } catch (_) {
+      // Ignored: the next tick tries again.
+    } finally {
+      _polling = false;
     }
   }
 
@@ -103,6 +135,7 @@ class StartRun {
 
   void _release() {
     _timer?.cancel();
+    _poller?.cancel();
     _sub?.cancel();
   }
 

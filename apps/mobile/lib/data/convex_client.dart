@@ -274,6 +274,10 @@ abstract class ConvexClient {
   /// The state of one start request; null while the server has none.
   Stream<StartRequest?> watchStartRequest(String requestId);
 
+  /// One read of the same request, for a poll that does not depend on the
+  /// live subscription. Throws [ConvexCallException] when the read fails.
+  Future<StartRequest?> readStartRequest(String requestId);
+
   /// The open session on the server (ADR-028); `session` is null when there is none.
   Stream<OpenRemote> watchOpenSession();
 
@@ -501,6 +505,17 @@ class DartvexConvexClient implements ConvexClient {
         <String, dynamic>{'requestId': requestId},
         decodeStartRequest,
       );
+
+  @override
+  Future<StartRequest?> readStartRequest(String requestId) async {
+    try {
+      final Object? v = await _caller
+          .query('queries/start:request', <String, dynamic>{'token': _token, 'requestId': requestId});
+      return decodeStartRequest(v);
+    } on cx.ConvexException catch (e) {
+      throw ConvexCallException.fromData(e.data);
+    }
+  }
 
   @override
   Future<void> requestStart({

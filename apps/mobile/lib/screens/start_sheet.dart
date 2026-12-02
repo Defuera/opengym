@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../activity_log.dart';
 import '../app/deps.dart';
+import '../data/screen_awake.dart';
 import '../models.dart';
 import '../stores/start_draft.dart';
 import '../stores/start_run.dart';
@@ -55,9 +58,32 @@ class _StartSheetState extends State<StartSheet> {
   String? _failed;
   bool _more = false;
 
+  /// The screen stays on while the loader shows: a phone that sleeps pauses
+  /// the app and the answer does not arrive (measured 2026-12-02).
+  bool _awakeOn = false;
+
+  void _syncAwake() {
+    final bool want = _run != null || _waiting;
+    if (want == _awakeOn) {
+      return;
+    }
+    _awakeOn = want;
+    final ScreenAwake a = widget.deps.awake;
+    unawaited((want ? a.enable() : a.disable()).catchError((Object _) {}));
+  }
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _syncAwake();
+  }
+
   @override
   void dispose() {
     _run?.cancel();
+    _waiting = false;
+    _run = null;
+    _syncAwake();
     super.dispose();
   }
 
@@ -66,6 +92,8 @@ class _StartSheetState extends State<StartSheet> {
   void _empty([String name = gymType, String? note]) {
     _waiting = false;
     _run?.cancel();
+    _run = null;
+    _syncAwake();
     widget.nav.pop();
     openEmpty(widget.nav, widget.deps, activity: name, note: note);
   }

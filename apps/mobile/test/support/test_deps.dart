@@ -17,6 +17,7 @@ import 'package:opengym/models.dart';
 import 'package:opengym/store.dart';
 import 'package:opengym/stores/about_store.dart';
 import 'package:opengym/stores/ai_model_store.dart';
+import 'package:opengym/data/screen_awake.dart';
 import 'package:opengym/stores/coach_store.dart';
 import 'package:opengym/stores/connection_store.dart';
 import 'package:opengym/stores/context_store.dart';
@@ -46,6 +47,7 @@ Future<AppDeps> testDeps(
   /// The link the outbox and the coach see. Default: [connected], fixed. Pass a function to change it during a test.
   bool Function()? link,
   InMemoryOutboxRepository? outboxRepo,
+  ScreenAwake awake = const NoScreenAwake(),
 }) async {
   final InMemorySessionRepository repo = InMemorySessionRepository();
   final AppStore store = AppStore(repo);
@@ -92,5 +94,6 @@ Future<AppDeps> testDeps(
     art: ExerciseArtStore(client: fake, isConnected: () => connected),
     programs: ProgramStore(client: fake)..start(),
     exercises: ExerciseStore(client: fake, isConnected: () => connected),
+    awake: awake,
   );
 }

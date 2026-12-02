@@ -20,6 +20,8 @@ export interface CompleteRequest extends UsageHook {
   images?: ImageInput[];
   json: boolean;
   maxTokens: number;
+  /** How much hidden reasoning the model does before it answers. A provider that has no such setting ignores it. */
+  effort?: "low" | "medium" | "high";
   /** Overrides the provider's default per-call timeout. */
   timeoutMs?: number;
 }

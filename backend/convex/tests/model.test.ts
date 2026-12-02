@@ -45,6 +45,9 @@ describe("provider adapters", () => {
     expect(c.body.max_completion_tokens).toBe(100);
     await p.complete({ ...req, json: false });
     expect(calls[1]!.body.response_format).toBeUndefined();
+    expect(calls[1]!.body.reasoning_effort).toBeUndefined();
+    await p.complete({ ...req, effort: "low" });
+    expect(calls[2]!.body.reasoning_effort).toBe("low");
   });
 
   it("deepseek request shape, no images", async () => {
@@ -54,6 +57,8 @@ describe("provider adapters", () => {
     await p.complete({ ...req, images: [img] });
     expect(calls[0]!.url).toBe("https://api.deepseek.com/chat/completions");
     expect(calls[0]!.body.max_tokens).toBe(100);
+    await p.complete({ ...req, effort: "low" });
+    expect(calls[1]!.body.reasoning_effort).toBeUndefined();
   });
 
   it("errors on HTTP failure and on timeout", async () => {

@@ -12,4 +12,5 @@ export const createOpenAiProvider = (o: HttpProviderOptions) =>
     imagePath: "/v1/images",
     supportsImages: true,
     maxTokensField: "max_completion_tokens",
+    supportsEffort: true,
   });

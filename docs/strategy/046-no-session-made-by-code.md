@@ -74,3 +74,20 @@ Decision:
 Not changed (listed): rename and delete thread, decline proposal (one tap, the person sees the error at once); `openPrepared` (dead code); the review and "why" background calls in `session_screen.dart` (they run again when the link changes); screens that only grey out a control while not connected.
 
 Not run: a build on a phone and a live call. Tests: fake link that connects after a delay, stays down, and `notConfigured`.
+
+## Addendum 2026-12-02: less reasoning for the session request
+
+The owner, 2026-12-02: "session generation is not working, getting an error every time after a long wait".
+
+Verified in `aiCalls`: both `build_session` calls of 2026-12-02 (15:39 and 15:58) ended after 120 s with two attempts that each timed out at 60 s. The request size did not change (about 41 000 characters, as on the days before).
+
+Measured the same day by replaying one of these requests directly against the provider, with no write to the account:
+
+- default reasoning effort: 31.6 s, 39.2 s and 39.5 s (327 to 570 reasoning tokens);
+- `reasoning_effort: "low"`: 13.8 s, 18.7 s and 19.5 s (0 to 85 reasoning tokens).
+
+One plan of each kind was read side by side. Both picked the same program day, kept the knee limits and used the note for today. This is one reading, not a measured quality score.
+
+Decision: `build_session` sends `reasoning_effort: "low"` (new optional `effort` on a job; only the OpenAI provider sends it). Why the provider was slower on 2 December than on earlier days is not known.
+
+Bet: metric is the share of `build_session` calls that end in a timeout. Before: 4 of the last 7 calls (30 November to 2 December). Expected: none in the next 10 calls. Read date: 2026-12-15, together with the bet above.

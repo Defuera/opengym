@@ -66,6 +66,8 @@ export const buildSessionJob: JobDef<BuildSessionInput, StartProposal> = {
   fallbackDescription: "The plain rules plan for the activity.",
   json: true,
   maxTokens: 6000,
+  // Measured 2026-12-02 on replays of one real request: default effort 31-40 s (and two live calls over 60 s), "low" 14-19 s, same plan quality by reading.
+  effort: "low",
   output: StartProposalSchema,
   check: (p, i) => {
     if (p.kind !== "gym") return 'kind: a session is always "gym"';

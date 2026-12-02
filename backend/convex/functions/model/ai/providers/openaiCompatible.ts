@@ -12,6 +12,8 @@ export interface OpenAiCompatibleConfig extends HttpProviderOptions {
   supportsImages: boolean;
   /** OpenAI wants max_completion_tokens; DeepSeek still uses max_tokens. */
   maxTokensField: "max_completion_tokens" | "max_tokens";
+  /** True when the API takes `reasoning_effort` (OpenAI). */
+  supportsEffort?: boolean;
   /** Path of speech to text (POST multipart). Without it the provider has no `transcribe`. */
   transcribePath?: string;
   /** Base path of image generation (POST), e.g. /v1/images. Without it the provider has no `image`. */
@@ -105,6 +107,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
       messages,
       [this.c.maxTokensField]: req.maxTokens,
     };
+    if (req.effort && this.c.supportsEffort) body.reasoning_effort = req.effort;
     if (req.json) body.response_format = { type: "json_object" };
     const data = (await postJson(
       this.c.fetch ?? fetch,

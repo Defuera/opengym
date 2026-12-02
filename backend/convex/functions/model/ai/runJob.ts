@@ -30,6 +30,8 @@ export interface JobDef<I, O> {
   /** true: provider asked for JSON and output is parsed; false: raw text. */
   json: boolean;
   maxTokens: number;
+  /** Reasoning effort for this job; without it the model uses its own default. */
+  effort?: "low" | "medium" | "high";
   output: z.ZodType<O>;
   /** A rule the zod shape cannot hold (it needs the input). A string is the reason the output is invalid: same path as a shape error. */
   check?(output: O, input: I): string | null;
@@ -151,6 +153,7 @@ export async function runJob<I, O>(
         images,
         json: job.json,
         maxTokens: job.maxTokens,
+        effort: job.effort,
         timeoutMs: remaining,
         onUsage: (u) => (reported = u),
       });

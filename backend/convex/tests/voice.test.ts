@@ -221,11 +221,13 @@ describe("openai transcription request", () => {
     expect(c.init.signal).toBeDefined();
   });
 
-  it("uses gpt-4o-transcribe by default and reduces an error to a short text", async () => {
+  it("uses gpt-transcribe with the subject hint by default and reduces an error to a short text", async () => {
     let model: unknown;
-    const ok = (async (_u: string, init: RequestInit) => ((model = (init.body as FormData).get("model")), new Response('{"text":"x"}', { status: 200 }))) as unknown as typeof fetch;
+    let hint: unknown;
+    const ok = (async (_u: string, init: RequestInit) => ((model = (init.body as FormData).get("model")), (hint = (init.body as FormData).get("prompt")), new Response('{"text":"x"}', { status: 200 }))) as unknown as typeof fetch;
     await createOpenAiProvider({ apiKey: "K", model: "M", fetch: ok }).transcribe!(new Uint8Array([1]), "audio/mp4", "a.m4a");
-    expect(model).toBe("gpt-4o-transcribe");
+    expect(model).toBe("gpt-transcribe");
+    expect(hint).toBe("A person talks to a gym coach about a training session: exercises, sets, reps, kg.");
     const bad = (async () => new Response("echo sk-abc", { status: 401 })) as unknown as typeof fetch;
     const err = await createOpenAiProvider({ apiKey: "K", model: "M", fetch: bad }).transcribe!(new Uint8Array([1]), "audio/mp4", "a.m4a").catch((e) => e);
     expect(listError(err)).toBe("The provider answered HTTP 401.");

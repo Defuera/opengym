@@ -20,6 +20,9 @@ export interface OpenAiCompatibleConfig extends HttpProviderOptions {
   imagePath?: string;
 }
 
+/** What the speech is about, sent with every recording. It names no person and no exercise; it only tells the model the subject (ADR-034, addendum 2026-12-03). */
+export const TRANSCRIBE_HINT = "A person talks to a gym coach about a training session: exercises, sets, reps, kg.";
+
 /** Image size of exercise art: two panels of 768x1024 side by side. */
 const IMAGE_SIZE = "1536x1024";
 const IMAGE_QUALITY = "medium";
@@ -40,7 +43,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
     this.supportsImages = c.supportsImages;
     this.model = c.model;
     if (c.transcribePath) {
-      this.transcribeModel = c.transcribeModel ?? "gpt-4o-transcribe";
+      this.transcribeModel = c.transcribeModel ?? "gpt-transcribe";
       this.transcribe = (bytes, mime, filename, opts) => this.speechToText(c.transcribePath!, this.transcribeModel!, bytes, mime, filename, opts);
     }
     if (c.imagePath) {
@@ -77,6 +80,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
   private async speechToText(path: string, model: string, bytes: Uint8Array, mime: string, filename: string, opts?: UsageHook): Promise<string> {
     const form = new FormData();
     form.append("model", model);
+    form.append("prompt", TRANSCRIBE_HINT);
     form.append("file", new Blob([bytes as BlobPart], { type: mime }), filename);
     const data = (await postForm(this.c.fetch ?? fetch, `${this.c.baseUrl ?? this.c.defaultBaseUrl}${path}`, { authorization: `Bearer ${this.c.apiKey}` }, form, 60_000)) as { text?: unknown };
     reportUsage(opts, transcribeUsage(data));

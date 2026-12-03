@@ -5,7 +5,7 @@ import { MockProvider } from "./providers/mock";
 import { createOpenAiProvider } from "./providers/openai";
 
 /** Speech-to-text model when OPENAI_TRANSCRIBE_MODEL is not set. */
-export const DEFAULT_TRANSCRIBE_MODEL = "gpt-4o-transcribe";
+export const DEFAULT_TRANSCRIBE_MODEL = "gpt-transcribe";
 
 /** Image model when OPENAI_IMAGE_MODEL is not set. */
 export const DEFAULT_IMAGE_MODEL = "gpt-image-2";

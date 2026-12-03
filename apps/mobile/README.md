@@ -84,11 +84,9 @@ Trackers, both off by default. No background sync.
 The backend is hosted Convex (ADR-012). Get the deployment address
 (`https://<name>.convex.cloud`) and the app token from the owner.
 
-1. In the app open Settings (gear icon, top right).
-2. Enter the token, then press "Test connection". The address is not on the
-   screen (owner's request, 2026-12-03); it comes from the build
-   (`--dart-define=OPENGYM_URL=...`). A wrong token shows a clear message; it
-   never spins forever.
+1. Build with `--dart-define=OPENGYM_URL=...` and `--dart-define=OPENGYM_TOKEN=...`.
+   Settings has no address or token field (owner's request, 2026-12-03).
+2. Open the app.
 3. Home says "Connected". Sessions, goals, plans, the dashboard
    and reviews are live subscriptions: the server pushes every change, there
    is no refresh. For test builds, `--dart-define=OPENGYM_URL=...` and

@@ -28,6 +28,9 @@ Future<(FakeConvexClient, AppDeps)> _open(
   final AppDeps deps = await testDeps(fake, connected: connected);
   await t.pumpWidget(MaterialApp(home: SettingsScreen(deps: deps)));
   await t.pumpAndSettle();
+  // The model is on its own screen, one tap from Settings.
+  await t.tap(find.text('Coach model'));
+  await t.pumpAndSettle();
   return (fake, deps);
 }
 

@@ -138,6 +138,7 @@ conversation (A01–A16). Wording is kept close to his.
 ## Coach model
 
 - Settings has a "Coach model" section. The owner picks the model the coach uses, without a deploy.
+- Confirmed 2026-12-03, the owner's words: "let's move model management to it's own screen as well". The coach model is on its own screen, opened from Settings.
 - It shows the model in use, the provider, and (when he chose one) the default from the server.
 - He picks from a list the provider offers, reloads the list with "Refresh list" (the list shows when it was updated), or types another model id.
 - The choice applies to plans, advice, reviews and chat from the next request. If the provider refuses the model, the app falls back to plain rules.

@@ -5,7 +5,7 @@ import '../stores/connection_store.dart';
 import '../theme.dart';
 import '../widgets/og_icon_button.dart';
 import '../widgets/og_button.dart';
-import 'coach_model_panel.dart';
+import 'coach_model_screen.dart';
 import 'tracker_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -75,8 +75,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ],
                         ),
                       ],
-                      CoachModelPanel(
-                          store: widget.deps.aiModel, connection: c),
+                      OgButton(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (BuildContext _) => CoachModelScreen(
+                                store: widget.deps.aiModel, connection: c),
+                          ),
+                        ),
+                        child: const Text('Coach model'),
+                      ),
                     ],
                   ),
                 ),

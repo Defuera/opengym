@@ -78,7 +78,8 @@ class StartRun {
     // Listen first, so an answer cannot be missed.
     _sub = client.watchStartRequest(requestId).listen(
           _onRequest,
-          onError: (Object e) => _finish(null),
+          // A broken live link is not an answer: the HTTPS poll decides.
+          onError: (Object _) {},
         );
     Future<void> Function() send(
       Future<void> Function({

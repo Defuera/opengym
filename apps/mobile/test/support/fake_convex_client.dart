@@ -560,6 +560,10 @@ class FakeConvexClient implements ConvexClient {
 
   final Map<String, Live<StartRequest?>> startRequests = <String, Live<StartRequest?>>{};
 
+  /// When set, the websocket send waits for it. [startSendError] makes it throw.
+  Completer<void>? startSendGate;
+  Object? startSendError;
+
   String get lastStartId => startSent.last.$1;
 
   /// The server answers the last start request.
@@ -575,11 +579,40 @@ class FakeConvexClient implements ConvexClient {
     String? previousRequestId,
     List<Map<String, dynamic>>? previousPlan,
   }) async {
+    final Completer<void>? gate = startSendGate;
+    if (gate != null) {
+      await gate.future;
+    }
+    final Object? sendError = startSendError;
+    if (sendError != null) {
+      throw sendError;
+    }
     _command('requestStart:$requestId');
     startSent.add((requestId, text));
     startNames.add(name);
     startFeedback.add((feedback, previousRequestId));
     startPreviousPlans.add(previousPlan);
+    startRequests.putIfAbsent(requestId, () => Live<StartRequest?>());
+  }
+
+  /// The HTTPS send of a start request. [httpStartError] makes it throw.
+  final List<String> startHttpSent = <String>[];
+  Object? httpStartError;
+
+  @override
+  Future<void> requestStartOverHttp({
+    required String requestId,
+    String? name,
+    String? text,
+    String? feedback,
+    String? previousRequestId,
+    List<Map<String, dynamic>>? previousPlan,
+  }) async {
+    startHttpSent.add(requestId);
+    final Object? e = httpStartError;
+    if (e != null) {
+      throw e;
+    }
     startRequests.putIfAbsent(requestId, () => Live<StartRequest?>());
   }
 

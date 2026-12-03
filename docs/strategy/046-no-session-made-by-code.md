@@ -91,3 +91,21 @@ One plan of each kind was read side by side. Both picked the same program day, k
 Decision: `build_session` sends `reasoning_effort: "low"` (new optional `effort` on a job; only the OpenAI provider sends it). Why the provider was slower on 2 December than on earlier days is not known.
 
 Bet: metric is the share of `build_session` calls that end in a timeout. Before: 4 of the last 7 calls (30 November to 2 December). Expected: none in the next 10 calls. Read date: 2026-12-15, together with the bet above.
+
+## Addendum 2026-12-03: the start request no longer depends on the websocket
+
+Measured in the server log: 3 of 3 start requests between 16:20 and 16:33 CET were answered by the server in about 17 s (`status: ready`). The phone's live link was dead when each answer was saved. 2 of the 3 never opened a session. The third opened 34 s late, when the link came back. Why the link dies is not known. The gym network is a guess and is not verified.
+
+Cause in the app:
+
+- `StartRun` started its 5 s poll only after the send returned. The send goes over the websocket and has no timeout. When the socket died before the answer to the send came, the poll never started.
+- The poll read over the same websocket, also with no timeout. On a dead socket the first read hung and no later read ran. dartvex notices a silent dead socket only after 60 s.
+
+Change:
+
+- `readStartRequest` is one HTTPS request to the Convex HTTP API (`/api/query`, 8 s timeout). Any failure throws `ConvexCallException`.
+- New `requestStartOverHttp` sends the same `commands/start:request` over `/api/mutation`. The command is idempotent on `requestId`, so a second send is safe.
+- `StartRun` polls from the first moment, every 3 s. It sends over the websocket first. When that send is not done after 4 s, or it threw, it sends over HTTPS on every tick until one send worked or a read saw the request. A send error alone no longer ends the run. Only a `failed` status or the budget does.
+- No change to the backend, the screens or the texts.
+
+Bet: the metric is start requests that the server answered `ready` but that opened no session on the phone. Before: 2 of 3 on 2026-12-03. Expected: 0. Read date: 2026-12-15.

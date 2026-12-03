@@ -126,7 +126,10 @@ End-to-end check against a deployment: see `tool/convex_trial.dart`.
   live streams and idempotent commands) and `DartvexConvexClient`, the only
   code that imports `dartvex`. `switchable_convex_client.dart` lets Settings
   change the address while streams stay open. `convex_codec.dart` maps Convex
-  documents to models. Errors shown to the user come from the Convex error
+  documents to models. A start request does not depend on the websocket: the
+  read (`readStartRequest`) and a second send (`requestStartOverHttp`) are
+  one-shot HTTPS calls to the Convex HTTP API (`convex_http.dart`, 8 s timeout);
+  `StartRun` polls every 3 s (ADR-046). Errors shown to the user come from the Convex error
   `.data`, never the raw message.
 - Outbox: `outbox.dart` and `outbox_ops.dart` (persistent write queue and the
   overlay that keeps pending changes on top of server data);

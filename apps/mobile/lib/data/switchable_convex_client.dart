@@ -213,6 +213,29 @@ class SwitchableConvexClient implements ConvexClient {
   }
 
   @override
+  Future<void> requestStartOverHttp({
+    required String requestId,
+    String? name,
+    String? text,
+    String? feedback,
+    String? previousRequestId,
+    List<Map<String, dynamic>>? previousPlan,
+  }) {
+    final ConvexClient? c = _inner;
+    if (c == null) {
+      return Future<void>.error(const ConvexCallException.notConfigured());
+    }
+    return c.requestStartOverHttp(
+      requestId: requestId,
+      name: name,
+      text: text,
+      feedback: feedback,
+      previousRequestId: previousRequestId,
+      previousPlan: previousPlan,
+    );
+  }
+
+  @override
   Future<void> requestStart({
     required String requestId,
     String? name,

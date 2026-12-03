@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import '../models.dart';
 import 'convex_codec.dart';
+import 'convex_http.dart';
 import 'convex_types.dart';
 import 'tracker_payload.dart';
 import 'tracker_source.dart';
@@ -271,11 +272,23 @@ abstract class ConvexClient {
     List<Map<String, dynamic>>? previousPlan,
   });
 
+  /// The same command as [requestStart], sent as one HTTPS request instead of
+  /// over the websocket (8 s timeout). Sending it twice is safe: the command
+  /// is idempotent on [requestId].
+  Future<void> requestStartOverHttp({
+    required String requestId,
+    String? name,
+    String? text,
+    String? feedback,
+    String? previousRequestId,
+    List<Map<String, dynamic>>? previousPlan,
+  });
+
   /// The state of one start request; null while the server has none.
   Stream<StartRequest?> watchStartRequest(String requestId);
 
-  /// One read of the same request, for a poll that does not depend on the
-  /// live subscription. Throws [ConvexCallException] when the read fails.
+  /// One read of the same request over HTTPS (8 s timeout, no websocket), for
+  /// a poll that does not depend on the live subscription. Throws [ConvexCallException] when the read fails.
   Future<StartRequest?> readStartRequest(String requestId);
 
   /// The open session on the server (ADR-028); `session` is null when there is none.
@@ -325,6 +338,7 @@ class DartvexConvexClient implements ConvexClient {
       caller: raw,
       token: token,
       connectionStates: raw.connectionStatus.map(_link),
+      url: url,
       onDispose: () async => raw.dispose(),
     );
   }
@@ -338,7 +352,10 @@ class DartvexConvexClient implements ConvexClient {
     this.accessTimeout = const Duration(seconds: 8),
     http.Client? httpClient,
     this.uploadTimeout = const Duration(seconds: 90),
+    String? url,
+    this.httpTimeout = const Duration(seconds: 8),
   })  : _http = httpClient ?? http.Client(),
+        _url = url,
         _caller = caller,
         _token = token,
         _states = connectionStates,
@@ -351,6 +368,19 @@ class DartvexConvexClient implements ConvexClient {
   final Duration accessTimeout;
   final http.Client _http;
   final Duration uploadTimeout;
+
+  /// The deployment URL of this client (a new URL makes a new client, see
+  /// `SwitchableConvexClient`). Null in tests that need no HTTP call.
+  final String? _url;
+  final Duration httpTimeout;
+
+  ConvexHttp _api() {
+    final String? u = _url;
+    if (u == null || u.isEmpty) {
+      throw const ConvexCallException.notConfigured();
+    }
+    return ConvexHttp(url: u, client: _http, timeout: httpTimeout);
+  }
 
   static ConvexLink _link(cx.ConnectionStatus s) {
     if (s.isConnected) {
@@ -508,14 +538,27 @@ class DartvexConvexClient implements ConvexClient {
 
   @override
   Future<StartRequest?> readStartRequest(String requestId) async {
-    try {
-      final Object? v = await _caller
-          .query('queries/start:request', <String, dynamic>{'token': _token, 'requestId': requestId});
-      return decodeStartRequest(v);
-    } on cx.ConvexException catch (e) {
-      throw ConvexCallException.fromData(e.data);
-    }
+    final Object? v = await _api()
+        .query('queries/start:request', <String, dynamic>{'token': _token, 'requestId': requestId});
+    return decodeStartRequest(v);
   }
+
+  static Map<String, dynamic> _startArgs({
+    required String requestId,
+    String? name,
+    String? text,
+    String? feedback,
+    String? previousRequestId,
+    List<Map<String, dynamic>>? previousPlan,
+  }) =>
+      <String, dynamic>{
+        'requestId': requestId,
+        if (name != null) 'name': name,
+        if (text != null) 'text': text,
+        if (feedback != null) 'feedback': feedback,
+        if (previousRequestId != null) 'previousRequestId': previousRequestId,
+        if (previousPlan != null) 'previousPlan': previousPlan,
+      };
 
   @override
   Future<void> requestStart({
@@ -526,14 +569,39 @@ class DartvexConvexClient implements ConvexClient {
     String? previousRequestId,
     List<Map<String, dynamic>>? previousPlan,
   }) =>
-      _mutate('commands/start:request', <String, dynamic>{
-        'requestId': requestId,
-        if (name != null) 'name': name,
-        if (text != null) 'text': text,
-        if (feedback != null) 'feedback': feedback,
-        if (previousRequestId != null) 'previousRequestId': previousRequestId,
-        if (previousPlan != null) 'previousPlan': previousPlan,
-      });
+      _mutate(
+        'commands/start:request',
+        _startArgs(
+          requestId: requestId,
+          name: name,
+          text: text,
+          feedback: feedback,
+          previousRequestId: previousRequestId,
+          previousPlan: previousPlan,
+        ),
+      );
+
+  @override
+  Future<void> requestStartOverHttp({
+    required String requestId,
+    String? name,
+    String? text,
+    String? feedback,
+    String? previousRequestId,
+    List<Map<String, dynamic>>? previousPlan,
+  }) async {
+    await _api().mutation('commands/start:request', <String, dynamic>{
+      'token': _token,
+      ..._startArgs(
+        requestId: requestId,
+        name: name,
+        text: text,
+        feedback: feedback,
+        previousRequestId: previousRequestId,
+        previousPlan: previousPlan,
+      ),
+    });
+  }
 
   @override
   Stream<OpenRemote> watchOpenSession() =>

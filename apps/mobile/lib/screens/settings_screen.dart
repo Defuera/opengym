@@ -21,7 +21,6 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  late final TextEditingController _url;
   late final TextEditingController _token;
   bool _tested = false;
 
@@ -29,20 +28,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     final ConnectionStore c = widget.deps.connection;
-    _url = TextEditingController(text: c.settings.serverUrl);
     _token = TextEditingController(text: c.settings.token);
   }
 
   @override
   void dispose() {
-    _url.dispose();
     _token.dispose();
     super.dispose();
   }
 
   Future<void> _test() async {
     setState(() => _tested = true);
-    await widget.deps.connection.save(_url.text, _token.text);
+    await widget.deps.connection
+        .save(widget.deps.connection.settings.serverUrl, _token.text);
   }
 
   String _result(ConnectionStore c) {
@@ -62,7 +60,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return PopScope(
           onPopInvokedWithResult: (bool didPop, Object? _) {
             if (didPop) {
-              c.save(_url.text, _token.text);
+              c.save(c.settings.serverUrl, _token.text);
             }
           },
           child: Scaffold(
@@ -98,13 +96,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           child: const Text('Health app and trackers'),
                         ),
                         const SizedBox(height: 18),
-                        LabeledField(
-                          label: 'Convex URL',
-                          controller: _url,
-                          hint: 'https://<name>.convex.cloud',
-                          keyboardType: TextInputType.url,
-                        ),
-                        const SizedBox(height: 14),
                         LabeledField(
                           label: 'Token',
                           controller: _token,
@@ -144,13 +135,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             store: widget.deps.aiModel, connection: c),
                         const SizedBox(height: 22),
                         const NoteBox(
-                          title: 'Where do I find these?',
+                          title: 'Where do I find the token?',
                           message:
-                              'The Convex URL is the address of your hosted '
-                              'backend. It ends in .convex.cloud. The token is the '
-                              'app token you set for that backend. Without them the '
-                              'app still works: everything is saved on this phone '
-                              'and is sent when you connect.',
+                              'The token is the app token you set for your '
+                              'backend. The address of the backend comes with '
+                              'the build. Without a token the app still works: '
+                              'everything is saved on this phone and is sent '
+                              'when you connect.',
                         ),
                       ],
                     ),

@@ -128,3 +128,13 @@ Sessions go oldest first, one after another, off the tap path. A failure or refu
 - NOT VERIFIED: nothing ran on a real phone.
 - NOT VERIFIED: whether Health Connect accepts, or the Google Health app shows, workouts dated far in the past.
 - A tracker (watch) workout of the same time is not removed, so Health may show two workouts for one past session.
+
+## Addendum, 2026-12-03: the plugin's write is not used on Android
+
+Seen on the owner's Pixel (crash log, `NoSuchMethodError` in `cachet.plugins.health.HealthDataWriter$writeWorkoutData`): the `health` plugin is compiled against `connect-client:1.2.0-alpha02`, and the app ships `1.2.0-alpha06` for the sets. The session record constructor the plugin calls does not exist in the newer library, so every plugin write stopped the app. Reading through the plugin works (seen on the same phone).
+
+- On Android the app's own channel now writes every workout, of every kind; only a strength session carries segments. The plugin's write is never called there.
+- A failed channel write is reported as not written. The backfill tries again at the next start. There is no fallback to the plugin.
+- The channel catches errors of every kind, so a write can never stop the app.
+- Verified on the Pixel on 2026-12-03: after this change Health Connect lists Gym Days with "Contributed Data: true" and counts its writes; the app stayed up. Not verified: what the Health Connect screens and the Google Health app show for these records.
+- Same day: heart rate is read only inside the time of each store workout. Reading 14 days of all samples ran the app out of memory on the same phone.

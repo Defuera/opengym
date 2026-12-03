@@ -3,13 +3,12 @@ import 'package:flutter/services.dart';
 import 'tracker_segments.dart';
 import 'tracker_source.dart';
 
-/// Writes one strength session with its exercise segments to Health Connect,
+/// Writes one workout to Health Connect, a strength session with its exercise segments,
 /// through a small Kotlin channel in the app (`HealthSegmentChannel.kt`). The
 /// `health` plugin cannot write segments (ADR-036 addendum, 2026-12-02).
 /// Android only.
 abstract class SegmentChannel {
-  /// True when Health Connect took the record. Throws on a platform error;
-  /// the caller falls back to the plugin write.
+  /// True when Health Connect took the record. Throws on a platform error.
   Future<bool> writeSession(WorkoutWrite w);
 }
 
@@ -24,6 +23,7 @@ class MethodSegmentChannel implements SegmentChannel {
     final double? km = w.distanceKm;
     final bool? ok = await _channel.invokeMethod<bool>('writeSession', <String, Object?>{
       'clientRecordId': w.sessionId,
+      'kind': w.kind.name,
       'title': w.title,
       'notes': w.notes,
       'startMs': w.start.millisecondsSinceEpoch,

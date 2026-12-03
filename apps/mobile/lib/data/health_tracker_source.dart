@@ -96,15 +96,16 @@ class HealthTrackerSource implements TrackerSource {
 
   @override
   Future<bool> writeWorkout(WorkoutWrite w) async {
-    // Android with segments: the own channel writes the sets too. A failed
-    // channel write falls back to the plugin, so a workout is still written.
-    if (_android && w.segments.isNotEmpty) {
+    // Android: the app's own channel writes every workout, with the sets of a
+    // strength session. The plugin's write is never used there: it is built
+    // for an older Health Connect library and stops the app with the newer
+    // one the sets need (seen on a Pixel, 2026-12-03). A failed write is
+    // reported as not written, and the next start tries again.
+    if (_android) {
       try {
-        if (await _channel.writeSession(w)) {
-          return true;
-        }
+        return await _channel.writeSession(w);
       } catch (_) {
-        // Fall through to the plugin write.
+        return false;
       }
     }
     return writePluginWorkout(w);

@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 
-// Writes one strength training session with exercise segments (ADR-036
+// Writes one workout, a strength training session with exercise segments (ADR-036
 // addendum). The `health` plugin cannot write segments. The record carries the
 // session id as its client record id, so a retry replaces, not duplicates.
 // Needs the permission WRITE_EXERCISE (and WRITE_DISTANCE for a distance),
@@ -37,8 +37,8 @@ class HealthSegmentChannel(private val context: Context, messenger: BinaryMessen
                 try {
                     write(call)
                     result.success(true)
-                } catch (e: Exception) {
-                    // Dart falls back to the plugin write.
+                } catch (e: Throwable) {
+                    // An Error too (a missing method must not stop the app). Dart reports not written.
                     result.error("write_failed", e.message, null)
                 }
             }
@@ -73,7 +73,7 @@ class HealthSegmentChannel(private val context: Context, messenger: BinaryMessen
                 endTime = end,
                 endZoneOffset = zone.getOffset(end),
                 metadata = metadata,
-                exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING,
+                exerciseType = exerciseType(call.argument<String>("kind")),
                 title = call.argument<String>("title"),
                 notes = call.argument<String>("notes"),
                 segments = segments,
@@ -97,6 +97,19 @@ class HealthSegmentChannel(private val context: Context, messenger: BinaryMessen
             )
         }
         client.insertRecords(records)
+    }
+
+    // The Dart enum WorkoutKind names.
+    private fun exerciseType(kind: String?): Int = when (kind) {
+        "strength" -> ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING
+        "running" -> ExerciseSessionRecord.EXERCISE_TYPE_RUNNING
+        "walking" -> ExerciseSessionRecord.EXERCISE_TYPE_WALKING
+        "cycling" -> ExerciseSessionRecord.EXERCISE_TYPE_BIKING
+        "swimming" -> ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL
+        "hiking" -> ExerciseSessionRecord.EXERCISE_TYPE_HIKING
+        "rowing" -> ExerciseSessionRecord.EXERCISE_TYPE_ROWING
+        "yoga" -> ExerciseSessionRecord.EXERCISE_TYPE_YOGA
+        else -> ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT
     }
 
     // The Dart enum SegmentType names, one to one. Unknown names fall back to

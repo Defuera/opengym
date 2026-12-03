@@ -203,12 +203,12 @@ void main() {
       expect(s.plugin, isEmpty);
     });
 
-    test('android without segments uses the plugin', () async {
+    test('android without segments also writes through the channel only', () async {
       final _Channel c = _Channel();
       final _Source s = _Source(c, android: true);
-      await s.writeWorkout(plain);
-      expect(c.got, isEmpty);
-      expect(s.plugin.length, 1);
+      expect(await s.writeWorkout(plain), isTrue);
+      expect(c.got.length, 1);
+      expect(s.plugin, isEmpty);
     });
 
     test('iPhone uses the plugin even with segments', () async {
@@ -219,12 +219,12 @@ void main() {
       expect(s.plugin.length, 1);
     });
 
-    test('a failed or refused channel write falls back to the plugin', () async {
+    test('a failed or refused channel write is not written and never uses the plugin', () async {
       for (final _Channel c in <_Channel>[_Channel(error: StateError('x')), _Channel(ok: false)]) {
         final _Source s = _Source(c, android: true);
-        expect(await s.writeWorkout(withSegs), isTrue);
+        expect(await s.writeWorkout(withSegs), isFalse);
         expect(c.got.length, 1);
-        expect(s.plugin.length, 1);
+        expect(s.plugin, isEmpty);
       }
     });
   });

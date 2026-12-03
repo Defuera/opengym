@@ -141,7 +141,15 @@ class HealthTrackerSource implements TrackerSource {
     final DateTime end = DateTime(last.year, last.month, last.day + 1);
 
     final List<HealthDataPoint> workoutPoints = await _get(<HealthDataType>[HealthDataType.WORKOUT], first, end);
-    final List<HealthDataPoint> hr = await _get(<HealthDataType>[HealthDataType.HEART_RATE], first, end);
+    // Heart rate is read only inside each workout. A watch stores about one
+    // sample a second, so the whole range is too large for the plugin's
+    // answer: 14 days ran the app out of memory on a Pixel (2026-12-03).
+    final List<HealthDataPoint> hr = <HealthDataPoint>[];
+    for (final (DateTime, DateTime) w in heartRateWindows(
+      workoutPoints.map((HealthDataPoint p) => (p.dateFrom, p.dateTo)),
+    )) {
+      hr.addAll(await _get(<HealthDataType>[HealthDataType.HEART_RATE], w.$1, w.$2));
+    }
     final List<HealthDataPoint> resting = await _get(<HealthDataType>[HealthDataType.RESTING_HEART_RATE], first, end);
     final List<HealthDataPoint> energy = await _get(<HealthDataType>[HealthDataType.ACTIVE_ENERGY_BURNED], first, end);
     // A night that ends on the first day starts the day before.
@@ -278,4 +286,28 @@ HealthWorkoutActivityType workoutActivityType(WorkoutKind kind, {required bool a
     case WorkoutKind.other:
       return HealthWorkoutActivityType.OTHER;
   }
+}
+
+/// The time windows to read heart rate for: one per workout, cut to
+/// [maxWindow], overlapping windows joined, oldest first.
+List<(DateTime, DateTime)> heartRateWindows(
+  Iterable<(DateTime, DateTime)> workouts, {
+  Duration maxWindow = const Duration(hours: 6),
+}) {
+  final List<(DateTime, DateTime)> sorted = workouts
+      .where(((DateTime, DateTime) w) => w.$2.isAfter(w.$1))
+      .map(((DateTime, DateTime) w) =>
+          w.$2.difference(w.$1) > maxWindow ? (w.$1, w.$1.add(maxWindow)) : w)
+      .toList()
+    ..sort(((DateTime, DateTime) a, (DateTime, DateTime) b) => a.$1.compareTo(b.$1));
+  final List<(DateTime, DateTime)> out = <(DateTime, DateTime)>[];
+  for (final (DateTime, DateTime) w in sorted) {
+    if (out.isNotEmpty && !w.$1.isAfter(out.last.$2)) {
+      final (DateTime, DateTime) l = out.removeLast();
+      out.add((l.$1, w.$2.isAfter(l.$2) ? w.$2 : l.$2));
+    } else {
+      out.add(w);
+    }
+  }
+  return out;
 }

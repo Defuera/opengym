@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { planExercise } from "./validators";
 
 /** The screens a chat message can be sent from (ADR-032). */
-export const CONTEXT_SCREENS = ["chat", "log", "session", "exercise", "goal", "limit", "note", "program", "start"] as const;
+export const CONTEXT_SCREENS = ["chat", "log", "session", "exercise", "goal", "limit", "note", "program", "start", "my_exercise"] as const;
 /** Every message runs the coach turn with functions (ADR-032, step E). A message with no screen, or from "start", is treated as "chat". */
 
 /**
@@ -13,6 +13,8 @@ export const messageContext = v.object({
   screen: v.optional(v.union(...CONTEXT_SCREENS.map((s) => v.literal(s)))),
   openSessionId: v.optional(v.string()),
   exerciseId: v.optional(v.string()),
+  /** The person's own exercise the chat is about (screen "my_exercise", ADR-051). Not the id of an exercise in the open session. */
+  userExerciseId: v.optional(v.string()),
   placeId: v.optional(v.string()),
   entryId: v.optional(v.string()),
   programId: v.optional(v.string()),
@@ -75,8 +77,25 @@ export const logProposal = v.object({
   entryId: v.optional(v.string()),
 });
 
+/**
+ * An exercise draft of the coach (ADR-051): what the person's exercise really is, held on the assistant message until the person approves.
+ * `exerciseId` is the person's exercise (`userExerciseId`); `before` is what it was, for the old -> new rows of the card.
+ */
+export const exerciseProposal = v.object({
+  type: v.literal("exercise"),
+  exerciseId: v.string(),
+  name: v.optional(v.string()),
+  movement: v.optional(v.string()),
+  muscles: v.optional(v.array(v.string())),
+  equipment: v.optional(v.string()),
+  sameAs: v.optional(v.string()),
+  sameAsName: v.optional(v.string()),
+  before: v.object({ name: v.string(), movement: v.string(), muscles: v.array(v.string()), equipment: v.optional(v.string()) }),
+  appliedAt: v.optional(v.number()),
+});
+
 /** What an assistant message may hold as its proposal. */
-export const storedProposal = v.union(coachProposal, logProposal);
+export const storedProposal = v.union(coachProposal, logProposal, exerciseProposal);
 
 /** A question of the coach, with optional quick answers. A quick answer is sent back as an ordinary message. */
 export const coachQuestion = v.object({

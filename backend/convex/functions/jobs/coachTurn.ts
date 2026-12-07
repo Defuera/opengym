@@ -18,8 +18,11 @@ import { fileByFileId, loadAttachment } from "../lib/files";
 import { coachQuestion } from "../lib/messageFields";
 import { allPlaces } from "../lib/placesDb";
 import { liveProgramDocs } from "../lib/programsDb";
+import { readableExercise, toLibrary } from "../lib/exercisesDb";
+import { userRows } from "../lib/userExercisesDb";
 import { exerciseStamp } from "../model/openSession";
 import { notDoneLine } from "../model/coachTools";
+import { EXERCISE_DAYS, EXERCISE_DEFAULT_QUESTION, exerciseInView } from "../model/exerciseDraft";
 import { coachTurnJob } from "../model/ai/jobs/coachTurn";
 import { type AttachedFile, assembleCoachContext } from "../model/coachContext";
 import { editablesForTurn, turnScreen } from "../model/coachTurnInput";
@@ -44,6 +47,15 @@ async function openLogDraft(ctx: QueryCtx, userId: string, threadId: string) {
   return open ? { kind: open.kind, ...(open.color ? { color: open.color } : {}), summary: open.summary, at: new Date(open.at).toISOString(), ...(open.session ? { session: open.session } : {}), ...(open.goal ? { goal: open.goal } : {}), ...(open.limit ? { limit: open.limit } : {}), ...(open.note ? { note: open.note } : {}) } : null;
 }
 
+/** The open exercise draft of the thread (ADR-051), as the coach reads it; null when the last proposal is not an open exercise draft. */
+async function openExerciseDraft(ctx: QueryCtx, userId: string, threadId: string) {
+  const last = (await ctx.db.query("messages").withIndex("by_user_and_threadId", (q) => q.eq("userId", userId).eq("threadId", threadId)).order("desc").filter((q) => q.neq(q.field("proposal"), undefined)).first())?.proposal;
+  if (!last || last.type !== "exercise" || last.appliedAt !== undefined) return null;
+  const { type: _t, appliedAt: _a, before: _b, sameAsName: _n, ...fields } = last;
+  void _t, void _a, void _b, void _n;
+  return fields;
+}
+
 /** The log chat (ADR-032) sees every message and file of its thread, not the last few. Other chats keep the files of a chat reply. */
 async function logInput(ctx: QueryCtx, userId: string, threadId: string, upTo: number) {
   const content = await logThreadContent(ctx, userId, threadId, upTo);
@@ -53,6 +65,16 @@ async function logInput(ctx: QueryCtx, userId: string, threadId: string, upTo: n
     if (f && f.kind !== "audio") files.push({ fileId: f.fileId, storageId: f.storageId, name: f.name, mime: f.mime, size: f.size, kind: f.kind, createdAt: f.createdAt });
   }
   return { files, photosOnly: !content.text.trim() && files.length > 0 && files.every((f) => f.kind === "image") };
+}
+
+/** The person's exercise the chat is about, as raw data: the row, the library exercise, the last 90 days of sets and the coach text that named it (ADR-051). Null when it is not theirs. */
+async function exerciseOfTheThread(ctx: QueryCtx, userId: string, userExerciseId: string) {
+  const rows = await userRows(ctx, userId);
+  const row = rows.find((r) => r.userExerciseId === userExerciseId);
+  if (!row) return null;
+  const library = row.exerciseId ? await readableExercise(ctx, userId, row.exerciseId) : null;
+  const sessions = await liveSessionDocs(ctx, userId, { order: "asc", after: Date.now() - EXERCISE_DAYS * 86_400_000 });
+  return exerciseInView(row, rows, library ? toLibrary(library) : null, sessions, Date.now());
 }
 
 export const input = internalQuery({
@@ -83,8 +105,11 @@ export const input = internalQuery({
     const editables = editablesForTurn({ goals: await allGoals(ctx, userId), limits: (await ctx.db.query("limits").withIndex("by_user_and_limitId", (q) => q.eq("userId", userId)).collect()).map(toLimit), notes: await allContext(ctx, userId), goalId: hint.goalId, limitId: hint.limitId, noteId: hint.noteId, part: hint.part });
     const unanswered = await unansweredFileIds(ctx, userId, threadId, trigger); // the files of every message this turn answers (ADR-040)
     const answers = await afterSession(ctx, userId, await liveSessionDocs(ctx, userId, { order: "asc", after: Date.now() - AFTER_SESSION_DAYS * 86_400_000 }), Date.now(), chat.data.timeZone);
+    const exDraft = await openExerciseDraft(ctx, userId, threadId);
+    const mine = hint.screen === "my_exercise" && hint.userExerciseId ? await exerciseOfTheThread(ctx, userId, hint.userExerciseId) : null;
     const turn = {
       ...screen,
+      ...(mine ? { exerciseInView: mine } : {}),
       ...(answers.length > 0 ? { afterSession: answers } : {}),
       ...editables,
       ...(program ?? {}),
@@ -92,6 +117,7 @@ export const input = internalQuery({
       today: dayWithWeekday(Date.now(), chat.data.timeZone),
       now: new Date().toISOString(),
       ...(draft ? { currentLogDraft: draft } : {}),
+      ...(mine && exDraft ? { currentExerciseDraft: exDraft } : {}),
       ...(categories.length > 0 ? { categoriesInUse: categories } : {}),
       ...(entry ? { entryInView: { entryId: entry.entryId, text: entry.text, at: new Date(entry.at).toISOString(), files: entry.fileIds.length } } : {}),
       ...(programs.length > 0 ? { programsThePersonFollows: programs } : {}),
@@ -161,7 +187,7 @@ export const save = internalMutation({
       }
     }
     // A proposal always carries its two fixed answers; the model's own answers are dropped (ADR-032).
-    const asked = proposal ? (proposal.type === "log" ? logQuestion(questionText) : proposalQuestion(questionText)) : question;
+    const asked = proposal ? (proposal.type === "log" ? logQuestion(questionText) : proposalQuestion(proposal.type === "exercise" ? (questionText ?? EXERCISE_DEFAULT_QUESTION) : questionText)) : question;
     const messageId = crypto.randomUUID();
     const messageDocId = await ctx.db.insert("messages", { userId, messageId, threadId, role: "assistant", text: said, fileIds: [], sources, turnId, actions: results, ...(asked ? { question: asked } : {}), ...(proposal ? { proposal } : {}), createdAt: now });
     // propose_program: the proposal is started with this message (the program card shows under it); the job build_program writes it (ADR-026).

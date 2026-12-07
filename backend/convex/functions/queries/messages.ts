@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { query } from "../_generated/server";
 import { requireUser } from "../lib/auth";
 import { type StoredLogDraft, logView } from "../model/logDraft";
+import { type StoredExerciseDraft, exerciseView } from "../model/exerciseDraft";
 import { proposalView } from "../model/proposalText";
 
 /**
@@ -24,6 +25,7 @@ export const list = query({
       void _owner;
       if (!proposal) return rest;
       if (proposal.type === "log") return { ...rest, proposal: logView(proposal as StoredLogDraft, proposal.appliedAt !== undefined ? "applied" : i < lastWith ? "stale" : "open") };
+      if (proposal.type === "exercise") return { ...rest, proposal: exerciseView(proposal as StoredExerciseDraft, proposal.appliedAt !== undefined ? "applied" : i < lastWith ? "stale" : "open") };
       const state = proposal.appliedAt !== undefined ? "applied" : i < lastWith || sessionId !== proposal.openSessionId ? "stale" : "open";
       return { ...rest, proposal: proposalView(proposal, state) };
     });

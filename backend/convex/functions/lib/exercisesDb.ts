@@ -13,6 +13,12 @@ export const catalogueId = (sourceId: string): string => `cat:${sourceId}`;
 
 type Reader = Pick<QueryCtx, "db">;
 
+/** True when the id is a catalogue exercise of the public list ("cat:..."). */
+export const isCatalogueId = (exerciseId: string): boolean => exerciseId.startsWith("cat:") && CATALOGUE.has(exerciseId.slice(4));
+
+/** The public-list name of a catalogue id, or null. */
+export const catalogueName = (exerciseId: string): string | null => (isCatalogueId(exerciseId) ? CATALOGUE.get(exerciseId.slice(4))!.name : null);
+
 /** The library row of an id, only when this user may read it: a shared row, or a private row of this user. Another user's private row is null. */
 export async function readableExercise(ctx: Reader, userId: string, exerciseId: string): Promise<Doc<"exercises"> | null> {
   const row = await ctx.db.query("exercises").withIndex("by_exerciseId", (q) => q.eq("exerciseId", exerciseId)).first();

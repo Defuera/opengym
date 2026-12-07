@@ -22,6 +22,7 @@ export interface DefineProposal {
 }
 
 /**
+ * KEPT FOR OLD APP BUILDS (ADR-051): the current app no longer calls it. "This is not what I do" opens the coach chat, which drafts the change (`draft_exercise`).
  * "This is not what I do" (ADR-048): the person describes in their own words (text, a voice transcript, up to 4 photos of their files) what they do.
  * Runs the job define_exercise and RETURNS a proposal: up to 3 library candidates and one new exercise. NOTHING is saved here (ADR-002): the app shows the
  * proposal, the person picks, and `commands/userExercises:correct` saves. Only the words, the person's name for the exercise, what is understood now, a shortlist

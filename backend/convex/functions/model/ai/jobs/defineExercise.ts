@@ -4,6 +4,7 @@ import { dataPrompt, systemPrompt } from "../promptRules";
 import { DefineExerciseSchema, type DefineExerciseOutput, MOVEMENT_MAX } from "../../schema";
 
 /**
+ * KEPT FOR OLD APP BUILDS (ADR-051): the current app does not call this job; the coach chat drafts the change instead (`draft_exercise`).
  * define_exercise (ADR-048): the person says in their own words what they really do ("This is not what I do"). The job returns up to 3 library candidates and one
  * new exercise written from the words. A PROPOSAL: nothing is saved by the job (ADR-002); the person picks, and `commands/userExercises:correct` saves.
  * Only the exercise words, the name, the current understanding and a shortlist of exercises go to the provider: never a record, a limit or a session (ADR-015).

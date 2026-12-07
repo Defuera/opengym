@@ -10,6 +10,7 @@ import { MAX_VOICE_BYTES } from "../model/voice";
 import { titleFromMessage } from "../model/threadTitle";
 import { messageContext } from "../lib/messageFields";
 import { applyLogDraft } from "../lib/logDraftDb";
+import { applyExerciseDraft } from "../lib/exerciseDraftDb";
 import { applyProposal } from "../lib/proposalDb";
 import { truncate } from "../model/rules/util";
 
@@ -66,6 +67,14 @@ export const send = mutation({
           const done = await applyLogDraft(ctx, userId, asked);
           const logAction = { actionId: "approve", name: "draft_log", status: done.status === "refused" ? ("rejected" as const) : ("applied" as const), ...(done.reason ? { reason: done.reason } : {}) };
           await ctx.db.insert("messages", { userId, messageId: crypto.randomUUID(), threadId, role: "assistant", text: done.text, fileIds: [], sources: [], turnId: messageId, actions: [logAction], ...(done.entryId ? { entryId: done.entryId } : {}), createdAt: now + 1 });
+          await ctx.db.patch(thread._id, { updatedAt: now + 1, lastMessage: truncate(done.text, 200) });
+          return messageId;
+        }
+        if (asked.proposal.type === "exercise") {
+          // "Approve" on an exercise draft (ADR-051): the person's exercise is changed in this transaction, by plain code. Idempotent: the draft is marked applied.
+          const done = await applyExerciseDraft(ctx, userId, asked);
+          const exAction = { actionId: "approve", name: "draft_exercise", status: done.status === "refused" ? ("rejected" as const) : ("applied" as const), ...(done.reason ? { reason: done.reason } : {}) };
+          await ctx.db.insert("messages", { userId, messageId: crypto.randomUUID(), threadId, role: "assistant", text: done.text, fileIds: [], sources: [], turnId: messageId, actions: [exAction], createdAt: now + 1 });
           await ctx.db.patch(thread._id, { updatedAt: now + 1, lastMessage: truncate(done.text, 200) });
           return messageId;
         }

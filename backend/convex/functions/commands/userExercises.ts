@@ -1,12 +1,11 @@
 import { ConvexError, v } from "convex/values";
 import { mutation } from "../_generated/server";
 import { requireUser } from "../lib/auth";
-import { requestArtForExercise } from "../lib/exerciseArtDb";
-import { editPrivate, exerciseForPick, makePrivate, readableExercise } from "../lib/exercisesDb";
-import { cleanName, ensureUserExercise, linkFromArt, ownedRow, pointAt, sharedByAnother, userRows } from "../lib/userExercisesDb";
+import { ensureUserExercise, linkFromArt, ownedRow, userRows } from "../lib/userExercisesDb";
+import { correctRow, nameProblem, renameRow } from "../lib/userExercisesEdit";
 import { ART_NAME_MAX } from "../model/exerciseArt";
-import { MadeExerciseSchema, NOTE_MAX } from "../model/schema";
-import { followMerge, nameKey } from "../model/userExercises";
+import { NOTE_MAX } from "../model/schema";
+import { followMerge } from "../model/userExercises";
 
 /**
  * The commands of "my exercises" (ADR-048). Every one takes the exercise by `userExerciseId` and checks that the row is the caller's:
@@ -43,14 +42,9 @@ export const rename = mutation({
     const userId = await requireUser(ctx, token);
     const row = await ownedRow(ctx, userId, userExerciseId);
     notMerged(row);
-    const name = cleanName(myName);
-    if (!name) throw new ConvexError(`myName: must be 1 to ${ART_NAME_MAX} characters`);
-    const key = nameKey(name);
-    const rows = await userRows(ctx, userId);
-    const holder = rows.find((r) => r.archivedAt === undefined && r.nameKeys.includes(key));
-    const viaMerge = holder !== undefined && followMerge(new Map(rows.map((r) => [r.userExerciseId, r])), holder.userExerciseId)?.userExerciseId === row.userExerciseId;
-    if (holder && holder._id !== row._id && !viaMerge) throw new ConvexError("myName: another exercise of yours already has this name; merge them instead");
-    await ctx.db.patch(row._id, { myName: name, nameKeys: holder ? row.nameKeys : [...row.nameKeys, key], updatedAt: Date.now() });
+    const why = await nameProblem(ctx, userId, row, myName);
+    if (why) throw new ConvexError(why);
+    await renameRow(ctx, userId, row, myName);
     return null;
   },
 });
@@ -100,19 +94,8 @@ export const correct = mutation({
     const row = await ownedRow(ctx, userId, userExerciseId);
     notMerged(row);
     if ((pick === undefined) === (make === undefined)) throw new ConvexError("give exactly one of pick and make");
-    let ex;
-    if (pick) {
-      ex = await exerciseForPick(ctx, userId, pick.exerciseId);
-      if (!ex) throw new ConvexError("pick.exerciseId: not found");
-    } else {
-      const parsed = MadeExerciseSchema.safeParse({ name: make!.name ?? row.myName, movement: make!.movement, muscles: make!.muscles ?? [], ...(make!.equipment ? { equipment: make!.equipment } : {}) });
-      if (!parsed.success) throw new ConvexError(`make: ${parsed.error.issues[0]?.path.join(".") ?? "value"}: ${parsed.error.issues[0]?.message ?? "invalid"}`);
-      const own = row.exerciseId ? await readableExercise(ctx, userId, row.exerciseId) : null;
-      ex = own && own.ownerUserId === userId && !(await sharedByAnother(ctx, userId, row, own.exerciseId)) ? await editPrivate(ctx, own, parsed.data) : await makePrivate(ctx, userId, parsed.data);
-    }
-    await pointAt(ctx, row, ex.exerciseId, "person");
-    await requestArtForExercise(ctx, userId, ex);
-    return { exerciseId: ex.exerciseId, rev: ex.rev };
+    if (pick) return correctRow(ctx, userId, row, { pick: pick.exerciseId });
+    return correctRow(ctx, userId, row, { make: make! });
   },
 });
 

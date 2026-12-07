@@ -9,6 +9,8 @@ import { PLACE_QUOTE_MAX, PLACE_TEXT_MAX } from "./placeFields";
 import { placeByPlaceId, setPlaceText } from "./placesDb";
 import { requestExerciseArt } from "./exerciseArtDb";
 import { buildLogDraft } from "./logDraftDb";
+import { buildExerciseDraft } from "./exerciseDraftDb";
+import { type StoredExerciseDraft, exerciseDetail } from "../model/exerciseDraft";
 import { addDetail, placeDetail, sessionPlaceDetail, programDetail, proposeDetail, removeDetail, replaceDetail } from "../model/actionDetail";
 import { type ActionResult, type CoachAction, CoachActionSchema, editPlaceText, toPlanned } from "../model/coachTools";
 import { type OneChange, type OpenExercise, type SessionSeen, addOne, exerciseStamp, removeOne, replaceOne } from "../model/openSession";
@@ -78,6 +80,8 @@ function actionWhat(a: CoachAction, exercises: OpenExercise[]): string {
       return "draft the log";
     case "propose_program":
       return "propose the program";
+    case "draft_exercise":
+      return "draft the exercise";
   }
 }
 
@@ -97,7 +101,7 @@ async function evidenceProblem(ctx: Ctx, userId: string, trigger: Doc<"messages"
  * written once, with `rev + 1` and `updatedBy: "coach"`. A rebuild writes nothing: it is checked the same way and returned as a
  * proposal (status "drafted"), one per turn, for the message to hold until the person approves (lib/proposalDb.ts).
  */
-export async function executeActions(ctx: Ctx, userId: string, base: TurnBase, actions: unknown[]): Promise<{ results: ActionResult[]; notDone: { what: string; reason: string }[]; proposal?: StoredProposal | StoredLogDraft; program?: { brief: string; programId?: string } }> {
+export async function executeActions(ctx: Ctx, userId: string, base: TurnBase, actions: unknown[]): Promise<{ results: ActionResult[]; notDone: { what: string; reason: string }[]; proposal?: StoredProposal | StoredLogDraft | StoredExerciseDraft; program?: { brief: string; programId?: string } }> {
   const results: ActionResult[] = [];
   const notDone: { what: string; reason: string }[] = [];
   const row = await ctx.db.query("openSession").withIndex("by_user", (q) => q.eq("userId", userId)).unique();
@@ -116,7 +120,7 @@ export async function executeActions(ctx: Ctx, userId: string, base: TurnBase, a
   let n = 0;
   const newId = () => `${stamp}c${(n++).toString(36)}`;
   const art: string[] = [];
-  let proposal: StoredProposal | StoredLogDraft | undefined;
+  let proposal: StoredProposal | StoredLogDraft | StoredExerciseDraft | undefined;
   let program: { brief: string; programId?: string } | undefined;
 
   for (const raw of actions) {
@@ -218,6 +222,24 @@ export async function executeActions(ctx: Ctx, userId: string, base: TurnBase, a
         proposal = made.draft;
         // A part that was left out is said in the action: `reason` is the sign for the app to show the line under the draft card.
         results.push({ actionId: a.id, name: a.name, status: "drafted", detail: logDetail(made.draft, made.dropped), ...(made.dropped ? { reason: made.dropped.slice(0, 120) } : {}) });
+        continue;
+      }
+      case "draft_exercise": {
+        if (proposal || program) {
+          reject("one proposal per turn");
+          continue;
+        }
+        if (!trigger || trigger.role !== "user") {
+          reject("no message of the person in this turn");
+          continue;
+        }
+        const made = await buildExerciseDraft(ctx, userId, a.arguments);
+        if ("reject" in made) {
+          reject(made.reject);
+          continue;
+        }
+        proposal = made.draft;
+        results.push({ actionId: a.id, name: a.name, status: "drafted", detail: exerciseDetail(made.draft) });
         continue;
       }
       case "propose_program": {

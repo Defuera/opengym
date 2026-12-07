@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../theme.dart';
 import 'attachment_strip.dart';
+import 'edit_ring.dart';
 import 'voice_wave.dart';
 
 /// The red of the recording dot (the same red as the limit and status marks).
@@ -40,6 +41,8 @@ class ComposerBar extends StatelessWidget {
     this.transcribing = false,
     this.onRetryVoice,
     this.onDiscardVoice,
+    this.countdown,
+    this.onEdit,
   });
 
   final TextEditingController controller;
@@ -106,6 +109,13 @@ class ComposerBar extends StatelessWidget {
   /// Drops the kept recording (the close mark next to the retry). While
   /// transcribing it is the cancel button.
   final VoidCallback? onDiscardVoice;
+
+  /// 0..1 while a send countdown runs (after a voice transcript), else null.
+  /// An Edit button whose border fills to this value shows left of send.
+  final double? countdown;
+
+  /// Tap on Edit: the screen stops the countdown and focuses the field.
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -226,12 +236,19 @@ class ComposerBar extends StatelessWidget {
                           if (onSend == null || (!ready && !sending && onMic != null)) {
                             return onMic == null ? const SizedBox.shrink() : mic;
                           }
+                          final double? cd = countdown;
                           final Widget send = _SendTap(
                             label: sendLabel,
                             sending: sending,
                             onTap: (sending || off || !ready) ? null : onSend,
                           );
                           // Attachments and an empty field: the mic stays beside send, so the person can still speak the comment.
+                          if (cd != null) {
+                            return Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
+                              EditRing(key: const ValueKey<String>('composer-edit'), progress: cd, onTap: onEdit),
+                              send,
+                            ]);
+                          }
                           if (onMic != null && !sending && !hasText) {
                             return Row(mainAxisSize: MainAxisSize.min, children: <Widget>[mic, send]);
                           }

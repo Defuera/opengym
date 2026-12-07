@@ -5,6 +5,7 @@ import '../models.dart';
 import '../entry_category.dart';
 import '../data/outbox.dart' show ChatDelivery;
 import '../data/upload_item.dart';
+import '../stores/auto_send.dart';
 import '../stores/coach_store.dart';
 import '../stores/voice_controller.dart';
 import '../theme.dart';
@@ -44,6 +45,7 @@ class _ChatScreenState extends State<ChatScreen> {
   String? _pickError;
   final Set<String> _deciding = <String>{};
   late final VoiceController _voice;
+  late final AutoSend _auto = AutoSend(onFire: _send, cancelOn: <Listenable>[_text, _focus]);
 
   CoachStore get _coach => widget.deps.coach;
 
@@ -55,6 +57,7 @@ class _ChatScreenState extends State<ChatScreen> {
       transcribe: _coach.transcribeVoice,
       onText: _putVoiceText,
       onDiscard: _coach.discardVoice,
+      onStart: _auto.cancel,
     );
     if (widget.autofocus) {
       WidgetsBinding.instance.addPostFrameCallback((Duration _) {
@@ -66,7 +69,8 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   /// The text of a recording goes into the field (after a space when the field
-  /// holds text). The person checks it and sends it with the send button.
+  /// holds text). A 2-second countdown starts (ADR-050); then it sends by itself
+  /// unless the person taps Edit.
   void _putVoiceText(String heard) {
     final String have = _text.text.trimRight();
     final String joined = have.isEmpty ? heard : '$have $heard';
@@ -74,11 +78,19 @@ class _ChatScreenState extends State<ChatScreen> {
       text: joined,
       selection: TextSelection.collapsed(offset: joined.length),
     );
+    _auto.start();
+  }
+
+  /// Edit: the countdown stops, the field takes focus and the keyboard opens, cursor at the end.
+  void _edit() {
+    _auto.cancel();
+    _text.selection = TextSelection.collapsed(offset: _text.text.length);
     _focus.requestFocus();
   }
 
   @override
   void dispose() {
+    _auto.dispose();
     _voice.dispose();
     _text.dispose();
     _focus.dispose();
@@ -86,6 +98,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _send() async {
+    _auto.cancel();
     final String text = _text.text;
     _text.clear();
     // Accepted at once, whatever the link says (ADR-037): it shows in the thread and goes out in the background.
@@ -100,12 +113,14 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// Hands a pick to the next message. A pick over the limit is dropped and a quiet line says so.
   void _addPicked(UploadItem item) {
+    _auto.cancel();
     if (!_coach.addAttachment(item)) {
       _pickError = 'A message holds up to $messageMaxFiles files.';
     }
   }
 
   Future<void> _attach() async {
+    _auto.cancel();
     _pickError = null; // [_addPicked] sets it again when a pick did not fit
     final String? error = await runAttachFlow(context, widget.deps.pickers, _addPicked, includeCamera: false);
     if (mounted) {
@@ -114,6 +129,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _camera() async {
+    _auto.cancel();
     _pickError = null;
     final String? error = await runCameraFlow(widget.deps.pickers, _addPicked);
     if (mounted) {
@@ -388,7 +404,10 @@ class _ChatScreenState extends State<ChatScreen> {
                           ),
                   ),
                 ),
-                ComposerBar(
+                // Only the composer rebuilds on a countdown tick, not the thread.
+                ListenableBuilder(
+                  listenable: _auto,
+                  builder: (BuildContext _, Widget? __) => ComposerBar(
                   hint: c.composerHint ?? 'Message',
                   controller: _text,
                   focusNode: _focus,
@@ -397,7 +416,10 @@ class _ChatScreenState extends State<ChatScreen> {
                       ? null
                       : 'Offline. Messages are sent when the connection is back.',
                   attachments: stripItems(c.attachments),
-                  onRemoveAttachment: c.removeAttachment,
+                  onRemoveAttachment: (int i) {
+                    _auto.cancel();
+                    c.removeAttachment(i);
+                  },
                   onAttach: _attach,
                   onCamera: _camera,
                   onSend: _send,
@@ -411,6 +433,9 @@ class _ChatScreenState extends State<ChatScreen> {
                   voiceNote: _voice.note,
                   onRetryVoice: _voice.canRetry ? _voice.retry : null,
                   onDiscardVoice: (_voice.canRetry || _voice.transcribing) ? _voice.cancel : null,
+                  countdown: _auto.progress,
+                  onEdit: _edit,
+                  ),
                 ),
               ],
             ),

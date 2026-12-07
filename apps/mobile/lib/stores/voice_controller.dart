@@ -17,16 +17,21 @@ class VoiceController extends ChangeNotifier {
     required Future<TranscriptResult> Function(UploadItem item) transcribe,
     required void Function(String text) onText,
     Future<void> Function(UploadItem item)? onDiscard,
+    VoidCallback? onStart,
     this.maxSeconds = 180,
   })  : _recorder = recorder,
         _transcribe = transcribe,
         _onText = onText,
-        _onDiscard = onDiscard;
+        _onDiscard = onDiscard,
+        _onStart = onStart;
 
   final VoiceRecorder _recorder;
   final Future<TranscriptResult> Function(UploadItem item) _transcribe;
   final void Function(String text) _onText;
   final Future<void> Function(UploadItem item)? _onDiscard;
+
+  /// Runs when a new recording is asked for (the screen stops its send countdown).
+  final VoidCallback? _onStart;
   final int maxSeconds;
 
   /// How many recent levels are kept for the wave.
@@ -62,6 +67,7 @@ class VoiceController extends ChangeNotifier {
     if (recording || _busy || transcribing) {
       return;
     }
+    _onStart?.call();
     _busy = true;
     await _dropHeld();
     final VoiceStart r = await _recorder.start();

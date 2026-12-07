@@ -78,6 +78,7 @@ String _got(WidgetTester t) => t.widget<TextButton>(find.byKey(const ValueKey<St
     : '';
 
 void main() {
+  sheetCountdownTests();
   testWidgets('the sheet is the shared composer, with the title and the question', (WidgetTester t) async {
     await _open(t);
     expect(find.text('Comment'), findsOneWidget);
@@ -221,5 +222,39 @@ void main() {
     await t.tap(find.byKey(_send));
     await t.pumpAndSettle();
     expect(_got(t), 'got:x||p1');
+  });
+}
+
+/// ADR-050: the same countdown in the comment sheet; the send path is Save.
+Future<void> _speakInSheet(WidgetTester t) async {
+  await t.tap(find.byKey(_mic));
+  await t.pump();
+  await t.tap(find.byKey(const ValueKey<String>('composer-stop-record')));
+  for (int i = 0; i < 6; i++) {
+    await t.pump(const Duration(milliseconds: 20));
+  }
+}
+
+void sheetCountdownTests() {
+  testWidgets('voice: after 2 seconds the comment saves by itself', (WidgetTester t) async {
+    await _open(t);
+    await _speakInSheet(t);
+    expect(find.byKey(const ValueKey<String>('composer-edit')), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 1500));
+    expect(find.byType(ComposerBar), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 700));
+    await t.pumpAndSettle();
+    expect(_got(t), 'got:I did three sets of squats||');
+  });
+
+  testWidgets('voice: Edit keeps the sheet open with the text and focus', (WidgetTester t) async {
+    await _open(t);
+    await _speakInSheet(t);
+    await t.tap(find.byKey(const ValueKey<String>('composer-edit')));
+    await t.pump();
+    await t.pump(const Duration(seconds: 5));
+    expect(find.byType(ComposerBar), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'I did three sets of squats'), findsOneWidget);
+    expect(t.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isTrue);
   });
 }

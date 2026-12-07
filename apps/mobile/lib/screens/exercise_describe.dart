@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app/deps.dart';
 import '../data/upload_item.dart';
 import '../planner.dart';
+import '../stores/auto_send.dart';
 import '../stores/voice_controller.dart';
 import '../theme.dart';
 import '../widgets/attachment_strip.dart';
@@ -34,6 +35,7 @@ class _ExerciseDescribeState extends State<ExerciseDescribe> {
   late final TextEditingController _text = TextEditingController(text: widget.initialText);
   final FocusNode _focus = FocusNode();
   late final VoiceController _voice;
+  late final AutoSend _auto = AutoSend(onFire: _send, cancelOn: <Listenable>[_text, _focus]);
   final List<UploadItem> _added = <UploadItem>[];
   final Map<UploadItem, String> _uploaded = Map<UploadItem, String>.identity();
   String? _error;
@@ -47,6 +49,7 @@ class _ExerciseDescribeState extends State<ExerciseDescribe> {
       transcribe: widget.deps.coach.transcribeVoice,
       onText: _putVoiceText,
       onDiscard: widget.deps.coach.discardVoice,
+      onStart: _auto.cancel,
     );
   }
 
@@ -54,11 +57,19 @@ class _ExerciseDescribeState extends State<ExerciseDescribe> {
     final String have = _text.text.trimRight();
     final String joined = have.isEmpty ? heard : '$have $heard';
     _text.value = TextEditingValue(text: joined, selection: TextSelection.collapsed(offset: joined.length));
+    _auto.start(); // a 2-second countdown, then it sends by itself unless the person taps Edit (ADR-050)
+  }
+
+  /// Edit: the countdown stops, the field takes focus and the keyboard opens, cursor at the end.
+  void _edit() {
+    _auto.cancel();
+    _text.selection = TextSelection.collapsed(offset: _text.text.length);
     _focus.requestFocus();
   }
 
   @override
   void dispose() {
+    _auto.dispose();
     _voice.dispose();
     _text.dispose();
     _focus.dispose();
@@ -66,6 +77,7 @@ class _ExerciseDescribeState extends State<ExerciseDescribe> {
   }
 
   void _addPicked(UploadItem item) {
+    _auto.cancel();
     if (!item.mime.startsWith('image/')) {
       _error = 'Add photos only.';
     } else if (_added.length >= maxDescribePhotos) {
@@ -76,6 +88,7 @@ class _ExerciseDescribeState extends State<ExerciseDescribe> {
   }
 
   Future<void> _attach() async {
+    _auto.cancel();
     _error = null;
     final String? e = await runAttachFlow(context, widget.deps.pickers, _addPicked, includeCamera: false);
     if (mounted) {
@@ -84,6 +97,7 @@ class _ExerciseDescribeState extends State<ExerciseDescribe> {
   }
 
   Future<void> _camera() async {
+    _auto.cancel();
     _error = null;
     final String? e = await runCameraFlow(widget.deps.pickers, _addPicked);
     if (mounted) {
@@ -92,6 +106,7 @@ class _ExerciseDescribeState extends State<ExerciseDescribe> {
   }
 
   Future<void> _send() async {
+    _auto.cancel();
     final String words = _text.text.trim();
     if (_busy || words.isEmpty) {
       return;
@@ -128,7 +143,7 @@ class _ExerciseDescribeState extends State<ExerciseDescribe> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge(<Listenable>[_voice, widget.deps.connection]),
+      listenable: Listenable.merge(<Listenable>[_voice, _auto, widget.deps.connection]),
       builder: (BuildContext context, Widget? child) {
         final bool online = widget.deps.connection.connected;
         return Column(
@@ -152,7 +167,10 @@ class _ExerciseDescribeState extends State<ExerciseDescribe> {
               quietNote: online ? null : 'Offline. The coach is asked when the link is back. Photos need a connection.',
               attachOff: !online,
               attachments: <StripItem>[for (final UploadItem u in _added) StripItem(name: u.name, image: imageForUpload(u))],
-              onRemoveAttachment: _busy ? null : (int i) => setState(() => _added.removeAt(i)),
+              onRemoveAttachment: _busy ? null : (int i) {
+                _auto.cancel();
+                setState(() => _added.removeAt(i));
+              },
               onAttach: _attach,
               onCamera: _camera,
               onSend: _send,
@@ -168,6 +186,8 @@ class _ExerciseDescribeState extends State<ExerciseDescribe> {
               voiceNote: _voice.note,
               onRetryVoice: _voice.canRetry ? _voice.retry : null,
               onDiscardVoice: (_voice.canRetry || _voice.transcribing) ? _voice.cancel : null,
+              countdown: _auto.progress,
+              onEdit: _edit,
             ),
           ],
         );

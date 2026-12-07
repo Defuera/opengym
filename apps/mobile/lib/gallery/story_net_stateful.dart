@@ -66,6 +66,29 @@ class _ComposerDemoState extends State<ComposerDemo> {
   }
 }
 
+/// The send countdown after a voice transcript (ADR-050): the Edit button, its border half filled.
+class ComposerCountdownDemo extends StatefulWidget {
+  const ComposerCountdownDemo({super.key});
+
+  @override
+  State<ComposerCountdownDemo> createState() => _ComposerCountdownDemoState();
+}
+
+class _ComposerCountdownDemoState extends State<ComposerCountdownDemo> {
+  final TextEditingController _c = TextEditingController(text: 'I did three sets of squats');
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ComposerBar(controller: _c, onSend: () {}, countdown: 0.5, onEdit: () {});
+  }
+}
+
 class ChipStripDemo extends StatefulWidget {
   const ChipStripDemo({super.key});
 

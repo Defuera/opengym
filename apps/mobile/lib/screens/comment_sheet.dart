@@ -8,6 +8,7 @@ import '../data/upload_item.dart';
 import '../models.dart';
 import '../planner.dart';
 import '../store.dart';
+import '../stores/auto_send.dart';
 import '../stores/voice_controller.dart';
 import '../theme.dart';
 import '../widgets/attachment_strip.dart';
@@ -64,6 +65,7 @@ class _CommentSheetBodyState extends State<CommentSheetBody> {
   late final TextEditingController _text = TextEditingController(text: widget.text);
   final FocusNode _focus = FocusNode();
   late final VoiceController _voice;
+  late final AutoSend _auto = AutoSend(onFire: _save, cancelOn: <Listenable>[_text, _focus]);
   late final List<String> _saved = List<String>.of(widget.fileIds);
   final List<UploadItem> _added = <UploadItem>[];
   final Map<UploadItem, String> _uploaded = Map<UploadItem, String>.identity();
@@ -81,6 +83,7 @@ class _CommentSheetBodyState extends State<CommentSheetBody> {
       transcribe: widget.deps.coach.transcribeVoice,
       onText: _putVoiceText,
       onDiscard: widget.deps.coach.discardVoice,
+      onStart: _auto.cancel,
     );
     for (final String id in _saved) {
       if (widget.deps.coach.localFile(id) == null) {
@@ -103,11 +106,19 @@ class _CommentSheetBodyState extends State<CommentSheetBody> {
     final String have = _text.text.trimRight();
     final String joined = have.isEmpty ? heard : '$have $heard';
     _text.value = TextEditingValue(text: joined, selection: TextSelection.collapsed(offset: joined.length));
+    _auto.start(); // a 2-second countdown, then it sends by itself unless the person taps Edit (ADR-050)
+  }
+
+  /// Edit: the countdown stops, the field takes focus and the keyboard opens, cursor at the end.
+  void _edit() {
+    _auto.cancel();
+    _text.selection = TextSelection.collapsed(offset: _text.text.length);
     _focus.requestFocus();
   }
 
   @override
   void dispose() {
+    _auto.dispose();
     _voice.dispose();
     _text.dispose();
     _focus.dispose();
@@ -117,6 +128,7 @@ class _CommentSheetBodyState extends State<CommentSheetBody> {
   int get _count => _saved.length + _added.length;
 
   void _addPicked(UploadItem item) {
+    _auto.cancel();
     if (!item.mime.startsWith('image/')) {
       _error = 'A comment holds photos only.';
       return;
@@ -129,6 +141,7 @@ class _CommentSheetBodyState extends State<CommentSheetBody> {
   }
 
   Future<void> _attach() async {
+    _auto.cancel();
     _error = null;
     final String? e = await runAttachFlow(context, widget.deps.pickers, _addPicked, includeCamera: false);
     if (mounted) {
@@ -137,6 +150,7 @@ class _CommentSheetBodyState extends State<CommentSheetBody> {
   }
 
   Future<void> _camera() async {
+    _auto.cancel();
     _error = null;
     final String? e = await runCameraFlow(widget.deps.pickers, _addPicked);
     if (mounted) {
@@ -156,6 +170,7 @@ class _CommentSheetBodyState extends State<CommentSheetBody> {
 
   /// A photo of an unsent draft goes without a question; a saved photo asks first (the delete rule).
   Future<void> _remove(int i) async {
+    _auto.cancel();
     if (i < _saved.length) {
       final bool ok = await confirmDelete(context, title: 'Remove this photo?', label: 'Remove photo');
       if (ok && mounted) {
@@ -167,6 +182,7 @@ class _CommentSheetBodyState extends State<CommentSheetBody> {
   }
 
   Future<void> _save() async {
+    _auto.cancel();
     if (_busy) {
       return;
     }
@@ -217,7 +233,7 @@ class _CommentSheetBodyState extends State<CommentSheetBody> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge(<Listenable>[_voice, widget.deps.connection]),
+      listenable: Listenable.merge(<Listenable>[_voice, _auto, widget.deps.connection]),
       builder: (BuildContext context, Widget? child) {
         final bool online = widget.deps.connection.connected;
         return Column(
@@ -259,6 +275,8 @@ class _CommentSheetBodyState extends State<CommentSheetBody> {
               voiceNote: _voice.note,
               onRetryVoice: _voice.canRetry ? _voice.retry : null,
               onDiscardVoice: (_voice.canRetry || _voice.transcribing) ? _voice.cancel : null,
+              countdown: _auto.progress,
+              onEdit: _edit,
             ),
           ],
         );

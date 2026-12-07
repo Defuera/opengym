@@ -46,6 +46,13 @@ Source: the handover notes (DECISIONS.md, section "Product and UI").
 | Touch targets | big |
 | Theme | single, light |
 
+## Buttons
+
+- The blue accent button is the main action.
+- Secondary buttons are white (Card) with a solid 2 px ink border and the hard shadow. They look like the back and close buttons (`OgVariant.plain`).
+- Dashed borders are not used for anything you can tap. A dashed outline reads as "not clickable".
+- Owner, 2026-12-07: "I don't like buttons with dashed lines, it looks like something not clickable, let's come up with an alternative design for secondary buttons." He chose "White, solid edge".
+
 ## Interaction defaults
 
 - Weight step is 2.5 kg. Reps step is 1. (Assumed, not confirmed by the owner.)

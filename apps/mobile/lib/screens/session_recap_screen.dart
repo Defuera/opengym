@@ -109,7 +109,7 @@ class _SessionRecapScreenState extends State<SessionRecapScreen> {
       title: 'Session',
       choices: const <SheetChoice>[
         SheetChoice(value: 'edit', label: 'Edit', key: ValueKey<String>('recap-edit')),
-        SheetChoice(value: 'delete', label: 'Delete', variant: OgVariant.dashed, key: ValueKey<String>('recap-delete')),
+        SheetChoice(value: 'delete', label: 'Delete', variant: OgVariant.plain, key: ValueKey<String>('recap-delete')),
       ],
     );
     if (!mounted) {

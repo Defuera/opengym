@@ -135,7 +135,7 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
       title: 'Leave without saving?',
       choices: const <SheetChoice>[
         SheetChoice(value: 'leave', label: 'Leave without saving'),
-        SheetChoice(value: 'stay', label: 'Keep editing', variant: OgVariant.dashed),
+        SheetChoice(value: 'stay', label: 'Keep editing', variant: OgVariant.plain),
       ],
     );
     if (c == 'leave' && mounted) {
@@ -290,7 +290,7 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
                       ],
                       OgButton(
                         key: const ValueKey<String>('edit-add-exercise'),
-                        variant: OgVariant.dashed,
+                        variant: OgVariant.plain,
                         onPressed: _addExercise,
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,

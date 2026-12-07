@@ -91,7 +91,7 @@ class _ExerciseDetailState extends State<ExerciseDetail> {
       message: 'It leaves your list. Your history stays. Type the name again to bring it back.',
       choices: const <SheetChoice>[
         SheetChoice(value: 'archive', label: 'Archive', key: ValueKey<String>('confirm-archive')),
-        SheetChoice(value: 'keep', label: 'Keep it', variant: OgVariant.dashed),
+        SheetChoice(value: 'keep', label: 'Keep it', variant: OgVariant.plain),
       ],
     );
     if (c == 'archive' && mounted) {

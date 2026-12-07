@@ -80,7 +80,7 @@ class _MergeBodyState extends State<_MergeBody> {
         ),
         const SizedBox(height: 8),
         OgButton(
-          variant: OgVariant.dashed,
+          variant: OgVariant.plain,
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Not now'),
         ),

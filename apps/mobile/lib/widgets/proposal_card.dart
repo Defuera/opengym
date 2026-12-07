@@ -121,7 +121,7 @@ class _ProposalCardState extends State<ProposalCard> {
           const SizedBox(height: 10),
           OgButton(
             key: const ValueKey<String>('proposal-cancel'),
-            variant: OgVariant.dashed,
+            variant: OgVariant.plain,
             onPressed: widget.onCancel,
             child: Text(widget.cancelLabel),
           ),

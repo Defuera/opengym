@@ -53,7 +53,7 @@ class EntryScreen extends StatelessWidget {
       title: 'Note',
       choices: const <SheetChoice>[
         SheetChoice(value: 'edit', label: 'Edit', key: ValueKey<String>('entry-edit')),
-        SheetChoice(value: 'delete', label: 'Delete', variant: OgVariant.dashed, key: ValueKey<String>('entry-delete')),
+        SheetChoice(value: 'delete', label: 'Delete', variant: OgVariant.plain, key: ValueKey<String>('entry-delete')),
       ],
     );
     if (!context.mounted) {

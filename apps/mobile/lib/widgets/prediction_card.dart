@@ -65,7 +65,6 @@ class OptionCard extends StatelessWidget {
     required this.onTap,
     this.number,
     this.icon,
-    this.dashed = false,
     this.subtitle,
   });
 
@@ -73,7 +72,6 @@ class OptionCard extends StatelessWidget {
   final VoidCallback? onTap;
   final String? number;
   final IconData? icon;
-  final bool dashed;
 
   /// Muted reason line under the title.
   final String? subtitle;
@@ -84,7 +82,6 @@ class OptionCard extends StatelessWidget {
     final IconData? i = icon;
     final String? sub = subtitle;
     return OgButton(
-      variant: dashed ? OgVariant.dashed : OgVariant.plain,
       minHeight: 112,
       padding: const EdgeInsets.all(14),
       alignment: Alignment.topLeft,

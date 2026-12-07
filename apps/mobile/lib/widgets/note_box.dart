@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
-import 'dashed_box.dart';
 
-/// Dashed empty-state note with a bold title and a muted message.
+/// Read-only empty-state note: solid border, no shadow. Bold title, muted message.
 class NoteBox extends StatelessWidget {
   const NoteBox({
     super.key,
@@ -18,8 +17,8 @@ class NoteBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DashedBox(
-      radius: centered ? 20 : OG.radius,
+    return DecoratedBox(
+      decoration: ogBox(color: OG.soft, radius: centered ? 20 : OG.radius, shadow: false),
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.all(18),

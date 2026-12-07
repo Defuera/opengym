@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
-import 'dashed_box.dart';
+import 'og_button.dart';
 import 'item_state.dart';
 
 /// One-line carousel chip: name, count such as "1 / 6", and a discard cross.
@@ -83,7 +83,7 @@ class ExerciseCard extends StatelessWidget {
   }
 }
 
-/// Trailing dashed "Add" card for the carousel.
+/// Trailing "Add" card for the carousel.
 class AddCard extends StatelessWidget {
   const AddCard({super.key, required this.onTap, this.label = 'Add', this.compact = false});
 
@@ -95,24 +95,22 @@ class AddCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: SizedBox(
-        width: compact ? 46 : 84,
-        height: 46,
-        child: DashedBox(
-          radius: 14,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              Icon(Icons.add, size: 20, semanticLabel: compact ? label : null),
-              if (!compact) ...<Widget>[
-                const SizedBox(width: 4),
-                Text(label, style: OG.body(size: 14, weight: FontWeight.w600)),
-              ],
+    return SizedBox(
+      width: compact ? 46 : 84,
+      child: OgButton(
+        onPressed: onTap,
+        radius: 14,
+        minHeight: 42,
+        padding: EdgeInsets.zero,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Icon(Icons.add, size: 20, semanticLabel: compact ? label : null),
+            if (!compact) ...<Widget>[
+              const SizedBox(width: 4),
+              Text(label, style: OG.body(size: 14, weight: FontWeight.w600)),
             ],
-          ),
+          ],
         ),
       ),
     );

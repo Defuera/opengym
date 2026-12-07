@@ -206,7 +206,7 @@ class _SessionScreenState extends State<SessionScreen>
           key: ValueKey<String>('confirm-finish'),
         ),
         SheetChoice(
-            value: 'stay', label: 'Keep going', variant: OgVariant.dashed),
+            value: 'stay', label: 'Keep going', variant: OgVariant.plain),
       ],
     );
     return c == 'finish';
@@ -235,7 +235,7 @@ class _SessionScreenState extends State<SessionScreen>
         const SheetChoice(
             value: 'discard',
             label: 'Discard session',
-            variant: OgVariant.dashed),
+            variant: OgVariant.plain),
       ],
     );
     String? saved;

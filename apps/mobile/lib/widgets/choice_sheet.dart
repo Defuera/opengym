@@ -68,7 +68,7 @@ Future<bool> confirmDelete(
     message: message,
     choices: <SheetChoice>[
       SheetChoice(value: 'delete', label: label, key: const ValueKey<String>('confirm-delete')),
-      const SheetChoice(value: 'keep', label: 'Keep it', variant: OgVariant.dashed),
+      const SheetChoice(value: 'keep', label: 'Keep it', variant: OgVariant.plain),
     ],
   );
   return c == 'delete';

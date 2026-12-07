@@ -40,9 +40,9 @@ Widget buttonsStory(BuildContext context) {
       ),
       _gap,
       OgButton(
-        variant: OgVariant.dashed,
+        variant: OgVariant.plain,
         onPressed: _noop,
-        child: Text('Dashed soft'),
+        child: Text('Secondary'),
       ),
       _gap,
       OgButton(onPressed: null, child: Text('Disabled')),
@@ -183,7 +183,6 @@ Widget choiceCardsStory(BuildContext context) {
         OptionCard(
           icon: Icons.add,
           title: 'Empty gym session',
-          dashed: true,
           onTap: _noop,
         ),
       ]),
@@ -234,7 +233,7 @@ Widget sheetsStory(BuildContext context) {
               SheetChoice(
                 value: 'c',
                 label: 'Keep going',
-                variant: OgVariant.dashed,
+                variant: OgVariant.plain,
               ),
             ],
           );

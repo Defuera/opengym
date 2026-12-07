@@ -22,6 +22,12 @@ Rules for using and creating UI components.
 - MUST check container exists before rendering
 - PREFER utils.js functions for formatting
 
+## Buttons
+
+- Main action: the blue accent `OgButton`.
+- Secondary action: `OgButton` with `OgVariant.plain`. It is white with a solid black border and the hard shadow.
+- Do not use dashed borders for anything you can tap. See `docs/design.md`.
+
 ## Page Structure
 
 - Define state at top

@@ -62,7 +62,7 @@ class ProgramScreen extends StatelessWidget {
         else
           const SheetChoice(value: 'resume', label: 'Resume the program', key: ValueKey<String>('program-resume')),
         if (p.status != 'done') const SheetChoice(value: 'end', label: 'End the program', key: ValueKey<String>('program-end')),
-        const SheetChoice(value: 'delete', label: 'Delete the program', variant: OgVariant.dashed, key: ValueKey<String>('program-delete')),
+        const SheetChoice(value: 'delete', label: 'Delete the program', variant: OgVariant.plain, key: ValueKey<String>('program-delete')),
       ],
     );
     if (c == null || !context.mounted) {

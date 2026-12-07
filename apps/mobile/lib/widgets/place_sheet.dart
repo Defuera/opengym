@@ -78,7 +78,7 @@ Future<PlaceSheetResult?> showPlaceSheet(
           ],
           if (currentName != null)
             OgButton(
-              variant: OgVariant.dashed,
+              variant: OgVariant.plain,
               onPressed: () =>
                   Navigator.of(ctx).pop(const PlaceSheetResult.tell()),
               child: const Text('Tell the coach about this place'),

@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
-import 'dashed_box.dart';
 
-enum OgVariant { plain, accent, ink, dashed }
+enum OgVariant { plain, accent, ink }
 
-/// Bordered hard-shadow button. Min height 56 for big touch targets.
+/// Bordered hard-shadow button. `plain` is the secondary look: white, solid edge. Min height 56 for big touch targets.
 class OgButton extends StatefulWidget {
   const OgButton({
     super.key,
@@ -49,12 +48,10 @@ class _OgButtonState extends State<OgButton> {
         ? OG.accent
         : v == OgVariant.ink
             ? OG.ink
-            : v == OgVariant.dashed
-                ? OG.soft
-                : OG.card;
+            : OG.card;
     final Color fg = dark ? OG.white : OG.ink;
     final bool enabled = widget.onPressed != null;
-    final bool hasShadow = widget.shadow && v != OgVariant.dashed;
+    final bool hasShadow = widget.shadow;
 
     final Widget content = Container(
       constraints: BoxConstraints(minHeight: widget.minHeight),
@@ -69,17 +66,15 @@ class _OgButtonState extends State<OgButton> {
       ),
     );
 
-    final Widget box = v == OgVariant.dashed
-        ? DashedBox(radius: widget.radius, child: content)
-        : DecoratedBox(
-            decoration: ogBox(
-              color: bg,
-              radius: widget.radius,
-              shadow: hasShadow,
-              offset: _down ? 1 : 4,
-            ),
-            child: content,
-          );
+    final Widget box = DecoratedBox(
+      decoration: ogBox(
+        color: bg,
+        radius: widget.radius,
+        shadow: hasShadow,
+        offset: _down ? 1 : 4,
+      ),
+      child: content,
+    );
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,

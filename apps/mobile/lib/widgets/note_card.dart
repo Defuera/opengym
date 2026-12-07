@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
-/// A plain note from the dashboard (filled, unlike the dashed NoteBox).
+/// A plain note from the dashboard (filled, unlike the soft NoteBox).
 class NoteCard extends StatelessWidget {
   const NoteCard({super.key, required this.text});
 

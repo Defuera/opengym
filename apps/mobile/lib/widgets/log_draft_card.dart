@@ -154,7 +154,7 @@ class LogEndLine extends StatelessWidget {
             Expanded(
               child: OgButton(
                 key: const ValueKey<String>('log-close'),
-                variant: OgVariant.dashed,
+                variant: OgVariant.plain,
                 minHeight: 48,
                 onPressed: onClose,
                 child: const Text('Close'),

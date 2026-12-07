@@ -46,4 +46,3 @@ Where each part lives (Verified, read in source on 2026-12-07): `backend/convex/
 - Not run: the app, a deploy, a real coach call. How well the coach asks the right question is Inferred and is what the bet measures.
 - The coach may draft a `sameAs` of a catalogue exercise. A catalogue exercise has an empty movement until someone writes one (ADR-048), so a `sameAs` card shows the name only.
 - Open: the draft card does not show the new picture before approval.
-- Voice messages carry the context of the thread, so he can answer the coach by voice.

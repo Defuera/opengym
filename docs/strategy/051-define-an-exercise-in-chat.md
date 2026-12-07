@@ -19,7 +19,7 @@ The owner opened the exercise sheet of his exercise "Flat Abs" and tapped "This 
 
 ### What was measured
 
-The input of the `define_exercise` call of 2026-12-07 18:27 held only his words, his name for the exercise ("Flat Abs") and a shortlist of exercises. It held no logged sets. Nothing in his data says how one repetition of "Flat Abs" moves. So the job could not know the movement, and it still offered "Use this". The job is one call with no way to ask. It cannot ask the one question that would fix the gap. (Source: the owner's report of that session and the input of the call as he described it. The call input was not read again for this ADR. Inferred where it goes beyond that.)
+The input of the `define_exercise` call of 2026-12-07 18:27 held only his words, his name for the exercise ("Flat Abs") and a shortlist of exercises. It held no logged sets. Nothing in his data says how one repetition of "Flat Abs" moves. So the job could not know the movement, and it still offered "Use this". The job is one call with no way to ask. It cannot ask the one question that would fix the gap. (Verified: the stored input of that call in `aiCalls` was read on 2026-12-07, and his sessions, chats and notes were searched for "Flat Abs"; none says how one repetition moves.)
 
 ## Decision
 

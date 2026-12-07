@@ -65,3 +65,4 @@ This directory holds the Architecture Decision Records (ADRs) for Gym Days (Open
 | [048](048-exercise-library-and-my-exercises.md) | An Exercise Library, and My Exercises With the Person's Own Names and Words | Requirement Accepted (owner), design Proposed |
 | [049](049-hints-in-the-app.md) | Hints in the App | System and first hint Accepted (owner), details Proposed |
 | [050](050-send-voice-message-after-countdown.md) | A Voice Message Sends Itself After a 2-Second Countdown | Accepted (owner) |
+| [051](051-define-an-exercise-in-chat.md) | Saying What an Exercise Really Is Happens in the Coach Chat, With a Draft Card | Accepted (owner's words); details Proposed |

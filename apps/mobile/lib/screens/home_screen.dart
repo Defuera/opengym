@@ -16,7 +16,6 @@ import 'limit_ask_bar.dart';
 import 'entry_screen.dart';
 import 'goals_screen.dart';
 import 'home_summary.dart';
-import 'import_screen.dart';
 import 'session_recap_screen.dart';
 import 'session_screen.dart';
 import 'start_flow.dart';
@@ -153,12 +152,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             size: 44,
                             icon: Icons.flag_outlined,
                             onPressed: () => _push(GoalsScreen(deps: d)),
-                          ),
-                          const SizedBox(width: 8),
-                          OgIconButton(
-                            size: 44,
-                            icon: Icons.file_upload_outlined,
-                            onPressed: () => _push(ImportScreen(deps: d)),
                           ),
                           const SizedBox(width: 8),
                           OgIconButton(

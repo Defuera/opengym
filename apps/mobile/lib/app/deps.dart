@@ -1,4 +1,5 @@
 import '../data/convex_client.dart';
+import '../data/file_sharer.dart';
 import '../data/pickers.dart';
 import '../data/screen_awake.dart';
 import '../data/tracker_source.dart';
@@ -51,6 +52,7 @@ class AppDeps {
     required this.programs,
     required this.exercises,
     this.awake = const NoScreenAwake(),
+    this.sharer = const NoFileSharer(),
     this.hints,
   });
 
@@ -100,6 +102,9 @@ class AppDeps {
   /// Keeps the screen on while the Start loader shows. A lease of the shared
   /// hold, so it cannot turn off the session countdown's hold.
   final ScreenAwake awake;
+
+  /// Opens the phone's share sheet (the CSV export).
+  final FileSharer sharer;
   final HintStore? hints;
 
 }

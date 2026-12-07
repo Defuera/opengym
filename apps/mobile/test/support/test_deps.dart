@@ -27,6 +27,7 @@ import 'package:opengym/stores/exercise_art_store.dart';
 import 'package:opengym/stores/exercise_store.dart';
 import 'package:opengym/stores/goals_store.dart';
 import 'package:opengym/stores/hint_store.dart';
+import 'package:opengym/data/file_sharer.dart';
 import 'package:opengym/stores/import_store.dart';
 import 'package:opengym/stores/places_store.dart';
 import 'package:opengym/stores/plan_store.dart';
@@ -50,6 +51,7 @@ Future<AppDeps> testDeps(
   InMemoryOutboxRepository? outboxRepo,
   ScreenAwake awake = const NoScreenAwake(),
   HintStore? hints,
+  FileSharer sharer = const NoFileSharer(),
 }) async {
   final InMemorySessionRepository repo = InMemorySessionRepository();
   final AppStore store = AppStore(repo);
@@ -97,6 +99,7 @@ Future<AppDeps> testDeps(
     programs: ProgramStore(client: fake)..start(),
     exercises: ExerciseStore(client: fake, isConnected: () => connected),
     awake: awake,
+    sharer: sharer,
     hints: hints,
   );
 }

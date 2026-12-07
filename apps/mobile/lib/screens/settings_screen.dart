@@ -6,6 +6,8 @@ import '../theme.dart';
 import '../widgets/og_icon_button.dart';
 import '../widgets/og_button.dart';
 import 'coach_model_screen.dart';
+import 'export_sheet.dart';
+import 'import_screen.dart';
 import 'tracker_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -83,6 +85,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ),
                         child: const Text('Coach model'),
+                      ),
+                      const SizedBox(height: 18),
+                      OgButton(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (BuildContext _) => ImportScreen(deps: widget.deps),
+                          ),
+                        ),
+                        child: const Text('Import'),
+                      ),
+                      const SizedBox(height: 18),
+                      OgButton(
+                        onPressed: () => showExportSheet(context, widget.deps),
+                        child: const Text('Export'),
                       ),
                     ],
                   ),

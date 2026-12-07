@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../data/about_repository.dart';
 import '../data/convex_client.dart';
+import '../data/file_sharer.dart';
 import '../data/legacy_outbox_migration.dart';
 import '../data/outbox.dart';
 import '../data/health_tracker_source.dart';
@@ -192,6 +193,7 @@ Future<AppDeps> compose() async {
     programs: programs,
     exercises: exercises,
     awake: awakeHub.lease(),
+    sharer: DeviceFileSharer(),
     hints: hints,
   );
 

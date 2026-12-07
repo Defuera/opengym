@@ -121,6 +121,7 @@ conversation (A01–A16). Wording is kept close to his.
   them. One generic import for text files AND image files (no ChatGPT-specific
   importer). Example: a photo or screenshot of the cycling machine screen.
   (He has a lot of history in ChatGPT conversations he wants to bring in.)
+- Confirmed 2026-12-07, the owner's words: "let's move import/ export to settings" Import and Export open from Settings, not from Home. Export makes a CSV of the logged sets (last month or everything) and opens the phone's share sheet.
 - A12 A defined list of AI functions (what the AI in the app can do), e.g.
   generate home stats, generate a workout session.
 - A13 Be mindful of token cost: sub-agents write code, the lead plans and checks.

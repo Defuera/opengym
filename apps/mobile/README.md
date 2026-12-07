@@ -122,6 +122,11 @@ The coach asks, then drafts the exercise (`draft_exercise`). The draft shows as 
 `LogDraftCard` with old -> new rows (`lib/models/exercise_draft.dart`) and the
 buttons Approve and Change something; approving needs a connection.
 
+Import and Export (ADR-052): both open from Settings, not from Home. Export
+(`screens/export_sheet.dart`) builds a CSV, one row per set, from the finished
+sessions on the phone (`lib/csv_export.dart`, pure Dart) and opens the share
+sheet through `data/file_sharer.dart` (`share_plus`, `path_provider`).
+
 End-to-end check against a deployment: see `tool/convex_trial.dart`.
 
 ## Structure

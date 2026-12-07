@@ -1,7 +1,7 @@
 // Visual proof of the exercise sheet and "My exercises" (ADR-048). Not part of
 // the normal suite (no _test suffix). Run by path:
 //   flutter test test/shots/exercise_sheet_shots.dart
-// It writes 1-sheet-ai.png, 2-describe.png, 3-proposal.png and
+// It writes 1-sheet-ai.png and
 // 4-my-exercises.png to the shots folder, at 390 px width, pixel ratio 3.
 import 'dart:io';
 import 'dart:typed_data';
@@ -65,25 +65,6 @@ const MyExercise _legPress = MyExercise(
   art: MyExerciseArt(status: 'ready', url: 'https://x.test/legpress.png'),
 );
 
-const ExerciseProposal _proposal = ExerciseProposal(
-  candidates: <ExerciseCandidate>[
-    ExerciseCandidate(
-      exerciseId: 'cat:leg-press',
-      name: 'Leg Press',
-      movement: 'Sit in the machine, feet on the platform, push the platform away until your legs are almost straight.',
-    ),
-    ExerciseCandidate(
-      exerciseId: 'cat:single-leg-press',
-      name: 'Single-Leg Press',
-      why: 'You said you push with one leg at a time.',
-    ),
-  ],
-  make: ExerciseMake(
-    name: 'Leg press',
-    movement: 'Sit in the seated machine, push the platform away with both feet, then let it come back slowly.',
-  ),
-);
-
 Future<AppDeps> _deps(WidgetTester t, FakeConvexClient fake) async {
   final Uint8List png = File('test/assets/legpress_art.png').readAsBytesSync();
   final AppDeps base = await exerciseDeps(t, fake);
@@ -129,31 +110,15 @@ void main() {
   });
   tearDownAll(() => OG.fontFamily = null);
 
-  testWidgets('1, 2, 3: the sheet, the describe step and the proposal', (WidgetTester t) async {
+  testWidgets('1: the sheet', (WidgetTester t) async {
     final GlobalKey key = _view(t, 1250);
     final FakeConvexClient fake = FakeConvexClient();
     fake.myExercises.set(<MyExercise>[_legPress]);
-    fake.defineResult = _proposal;
     final AppDeps d = await _deps(t, fake);
     await t.pumpWidget(_app(key, SheetHost(deps: d, id: 'ux:leg press')));
     await t.tap(find.byKey(const ValueKey<String>('open')));
     await _settle(t);
     await _save(t, key, '1-sheet-ai');
-
-    t.view.physicalSize = const Size(390 * 3, 844 * 3);
-    final Finder not = find.byKey(const ValueKey<String>('understanding-not'));
-    await t.tap(not);
-    await _settle(t);
-    await _save(t, key, '2-describe');
-
-    await t.enterText(
-      find.descendant(of: find.byType(TextField), matching: find.byType(EditableText)).first,
-      'A seated machine. I sit back, put both feet on the platform and push it away.',
-    );
-    await t.pump();
-    await t.tap(find.byKey(const ValueKey<String>('composer-send')));
-    await _settle(t);
-    await _save(t, key, '3-proposal');
     await t.pumpWidget(const SizedBox.shrink());
   });
 

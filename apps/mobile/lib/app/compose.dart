@@ -91,7 +91,6 @@ Future<AppDeps> compose() async {
   final ExerciseStore exercises = ExerciseStore(
     client: client,
     isConnected: () => connection.connected,
-    waitConnected: connection.waitConnected,
   );
   connection.onConnected = () {
     unawaited(outbox.flush());

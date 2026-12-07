@@ -193,6 +193,25 @@ class FakeConvexClient implements ConvexClient {
     });
   }
 
+  /// The coach drafted a change of the person's exercise (ADR-051): a card with old -> new rows and Approve / Change something.
+  void exerciseDrafted(String threadId, String text, ExerciseDraft draft) {
+    serverChanged(() {
+      serverMessages.putIfAbsent(threadId, () => <Message>[]).add(Message(
+          id: 'a${++_clock}',
+          threadId: threadId,
+          role: 'assistant',
+          text: text,
+          createdAt: ++_clock,
+          exerciseDraft: draft,
+          question: const CoachQuestion(text: 'Is this what you do?', answers: <QuickAnswer>[
+            QuickAnswer(id: 'approve', label: 'Approve'),
+            QuickAnswer(id: 'change', label: 'Change something'),
+          ]),
+          turnId: sentTurn(threadId)));
+      _setThread(threadId, status: 'idle', lastMessage: text);
+    });
+  }
+
   /// The server's reply to Done: the draft turns applied, a fixed reply holds the entry id.
   void logDone(String threadId, String text, String entryId) {
     serverChanged(() {
@@ -342,13 +361,6 @@ class FakeConvexClient implements ConvexClient {
   /// The library rows a `pick` can name, by exercise id.
   final Map<String, LibraryExercise> library = <String, LibraryExercise>{};
 
-  /// What [defineExercise] answers. A failure is thrown when [defineError] is set (it stays set until cleared).
-  ExerciseProposal? defineResult;
-  Object? defineError;
-
-  /// When set, [defineExercise] waits for it (a slow coach call).
-  Completer<void>? defineGate;
-
   MyExercise? _exerciseOf(String id) {
     for (final MyExercise e in myExercises.value ?? <MyExercise>[]) {
       if (e.userExerciseId == id) {
@@ -436,18 +448,6 @@ class FakeConvexClient implements ConvexClient {
   }
 
   @override
-  Future<void> correctExercise(String userExerciseId, {String? pickId, ExerciseMake? make}) async {
-    _command(pickId != null ? 'correctExercise:$userExerciseId:pick:$pickId' : 'correctExercise:$userExerciseId:make:${make!.name}|${make.movement}');
-    final LibraryExercise lib = pickId != null
-        ? (library[pickId] ?? LibraryExercise(exerciseId: pickId, name: pickId))
-        : LibraryExercise(exerciseId: 'my:new', name: make!.name, movement: make.movement, private: true, rev: 2);
-    _setExercise(
-      userExerciseId,
-      (MyExercise e) => _copy(e, understanding: 'person', exercise: lib, art: MyExerciseArt(status: 'pending', url: e.art.url)),
-    );
-  }
-
-  @override
   Future<void> mergeExercise(String userExerciseId, String into) async {
     _command('mergeExercise:$userExerciseId:$into');
     final MyExercise? a = _exerciseOf(userExerciseId);
@@ -472,21 +472,6 @@ class FakeConvexClient implements ConvexClient {
   Future<void> archiveExercise(String userExerciseId, {bool archived = true}) async {
     _command('archiveExercise:$userExerciseId:$archived');
     _setExercise(userExerciseId, (MyExercise e) => _copy(e, archived: archived));
-  }
-
-  @override
-  Future<ExerciseProposal> defineExercise({
-    required String userExerciseId,
-    required String words,
-    List<String> fileIds = const <String>[],
-  }) async {
-    _command('defineExercise:$userExerciseId:$words:${fileIds.join('|')}');
-    await defineGate?.future;
-    final Object? err = defineError;
-    if (err != null) {
-      throw err;
-    }
-    return defineResult ?? const ExerciseProposal(candidates: <ExerciseCandidate>[], make: ExerciseMake(name: '', movement: ''));
   }
 
   @override

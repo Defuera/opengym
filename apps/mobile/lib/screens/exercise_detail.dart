@@ -23,8 +23,8 @@ ImageProvider? exerciseImage(AppDeps deps, MyExercise item) {
 }
 
 /// The exercise sheet, first step (ADR-048): picture, what the coach
-/// understands, the person's note, rename. [onCorrect] opens the step "describe
-/// what you do". [onClose] closes the sheet.
+/// understands, the person's note, rename. [onCorrect] opens the coach chat about
+/// the exercise (ADR-051). [onClose] closes the sheet.
 class ExerciseDetail extends StatefulWidget {
   const ExerciseDetail({super.key, required this.deps, required this.item, required this.onCorrect, required this.onClose});
 

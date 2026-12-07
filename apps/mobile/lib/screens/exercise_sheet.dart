@@ -6,7 +6,7 @@ import '../app/deps.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/og_sheet.dart';
-import 'exercise_correction.dart';
+import 'exercise_chat.dart';
 import 'exercise_detail.dart';
 
 /// Opens the exercise sheet (ADR-048). Give the logged [name] (a tap on the
@@ -21,8 +21,7 @@ Future<void> showExerciseSheet(BuildContext context, AppDeps deps, {String? name
   );
 }
 
-/// Follows the exercise live and switches between the exercise and the step
-/// "describe what you do".
+/// Follows the exercise live. "This is not what I do" opens the coach chat.
 class ExerciseSheetBody extends StatefulWidget {
   const ExerciseSheetBody({super.key, required this.deps, this.name, this.id});
 
@@ -37,7 +36,6 @@ class ExerciseSheetBody extends StatefulWidget {
 class _ExerciseSheetBodyState extends State<ExerciseSheetBody> {
   MyExercise? _item;
   bool _loaded = false;
-  bool _correcting = false;
   bool _ensured = false;
   StreamSubscription<MyExercise?>? _sub;
 
@@ -87,20 +85,15 @@ class _ExerciseSheetBodyState extends State<ExerciseSheetBody> {
         ),
       );
     }
-    if (_correcting) {
-      return SingleChildScrollView(
-        child: ExerciseCorrection(
-          deps: widget.deps,
-          item: e,
-          onDone: () => setState(() => _correcting = false),
-          onBack: () => setState(() => _correcting = false),
-        ),
-      );
-    }
     return ExerciseDetail(
       deps: widget.deps,
       item: e,
-      onCorrect: () => setState(() => _correcting = true),
+      onCorrect: () {
+        // The sheet closes and the one chat opens about this exercise (ADR-051).
+        final NavigatorState nav = Navigator.of(context);
+        nav.pop();
+        openExerciseChat(nav, widget.deps, e);
+      },
       onClose: () => Navigator.of(context).pop(),
     );
   }

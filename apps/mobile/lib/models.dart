@@ -12,6 +12,7 @@ export 'models/about_parts.dart';
 export 'models/chat.dart';
 export 'models/dashboard.dart';
 export 'models/entry.dart';
+export 'models/exercise_draft.dart';
 export 'models/exercise_art.dart';
 export 'models/goal.dart';
 export 'models/log_draft.dart';

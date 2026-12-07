@@ -80,18 +80,9 @@ abstract class ConvexClient {
   /// "Right": the person confirms what the coach understood.
   Future<void> confirmExercise(String userExerciseId);
 
-  /// "This is not what I do": exactly one of [pickId] and [make].
-  Future<void> correctExercise(String userExerciseId, {String? pickId, ExerciseMake? make});
   Future<void> mergeExercise(String userExerciseId, String into);
   Future<void> unmergeExercise(String userExerciseId);
   Future<void> archiveExercise(String userExerciseId, {bool archived = true});
-
-  /// Asks the coach what the person's words mean. A coach call: it can take a while. Saves nothing.
-  Future<ExerciseProposal> defineExercise({
-    required String userExerciseId,
-    required String words,
-    List<String> fileIds = const <String>[],
-  });
 
   /// Asks the server to make art for these names (1 to 12). Idempotent.
   Future<void> requestExerciseArt(List<String> names);
@@ -455,13 +446,6 @@ class DartvexConvexClient implements ConvexClient {
       _mutate('commands/userExercises:confirm', <String, dynamic>{'userExerciseId': userExerciseId});
 
   @override
-  Future<void> correctExercise(String userExerciseId, {String? pickId, ExerciseMake? make}) =>
-      _mutate('commands/userExercises:correct', <String, dynamic>{
-        'userExerciseId': userExerciseId,
-        if (pickId != null) 'pick': <String, dynamic>{'exerciseId': pickId} else 'make': make!.toArgs(),
-      });
-
-  @override
   Future<void> mergeExercise(String userExerciseId, String into) => _mutate(
       'commands/userExercises:merge', <String, dynamic>{'userExerciseId': userExerciseId, 'into': into});
 
@@ -472,26 +456,6 @@ class DartvexConvexClient implements ConvexClient {
   @override
   Future<void> archiveExercise(String userExerciseId, {bool archived = true}) => _mutate(
       'commands/userExercises:archive', <String, dynamic>{'userExerciseId': userExerciseId, 'archived': archived});
-
-  @override
-  Future<ExerciseProposal> defineExercise({
-    required String userExerciseId,
-    required String words,
-    List<String> fileIds = const <String>[],
-  }) async {
-    try {
-      final Object? v = await _caller.action('commands/defineExercise:define', <String, dynamic>{
-        'token': _token,
-        'userExerciseId': userExerciseId,
-        'words': words,
-        if (fileIds.isNotEmpty) 'fileIds': fileIds,
-      });
-      return decodeExerciseProposal(v);
-    } on cx.ConvexException catch (e) {
-      // Never use e.message: it carries a server stack trace.
-      throw ConvexCallException.fromData(e.data);
-    }
-  }
 
   @override
   Future<void> saveEntry({

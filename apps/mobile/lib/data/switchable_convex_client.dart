@@ -151,10 +151,6 @@ class SwitchableConvexClient implements ConvexClient {
   Future<void> confirmExercise(String userExerciseId) => _call((ConvexClient c) => c.confirmExercise(userExerciseId));
 
   @override
-  Future<void> correctExercise(String userExerciseId, {String? pickId, ExerciseMake? make}) =>
-      _call((ConvexClient c) => c.correctExercise(userExerciseId, pickId: pickId, make: make));
-
-  @override
   Future<void> mergeExercise(String userExerciseId, String into) =>
       _call((ConvexClient c) => c.mergeExercise(userExerciseId, into));
 
@@ -164,19 +160,6 @@ class SwitchableConvexClient implements ConvexClient {
   @override
   Future<void> archiveExercise(String userExerciseId, {bool archived = true}) =>
       _call((ConvexClient c) => c.archiveExercise(userExerciseId, archived: archived));
-
-  @override
-  Future<ExerciseProposal> defineExercise({
-    required String userExerciseId,
-    required String words,
-    List<String> fileIds = const <String>[],
-  }) {
-    final ConvexClient? c = _inner;
-    if (c == null) {
-      return Future<ExerciseProposal>.error(const ConvexCallException.notConfigured());
-    }
-    return c.defineExercise(userExerciseId: userExerciseId, words: words, fileIds: fileIds);
-  }
 
   @override
   Future<void> saveEntry({

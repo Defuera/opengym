@@ -1,12 +1,8 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opengym/app/deps.dart';
-import 'package:opengym/data/convex_types.dart';
 import 'package:opengym/models.dart';
-import 'package:opengym/widgets/coach_loader.dart';
-import 'package:opengym/widgets/composer_bar.dart';
+import 'package:opengym/screens/chat_screen.dart';
 
 import 'support/exercise_fixtures.dart';
 import 'support/exercise_host.dart';
@@ -38,13 +34,6 @@ Future<void> _tapKey(WidgetTester t, String key) async {
   await t.ensureVisible(f);
   await t.pump();
   await t.tap(f);
-  await _go(t);
-}
-
-Future<void> _describe(WidgetTester t, String words) async {
-  await _tapKey(t, 'understanding-not');
-  await _type(t, find.descendant(of: find.byType(ComposerBar), matching: find.byType(TextField)), words);
-  await t.tap(find.byKey(_k('composer-send')));
   await _go(t);
 }
 
@@ -228,138 +217,65 @@ void main() {
   });
 
   group('"This is not what I do"', () {
-    testWidgets('describe step: the hint, the shared composer, and a way back', (WidgetTester t) async {
-      await _open(t, flatAbs());
+    testWidgets('opens the one chat about this exercise: pinned, a new thread, an empty composer with the hint', (WidgetTester t) async {
+      final (FakeConvexClient fake, AppDeps d) = await _open(t, flatAbs());
       await _tapKey(t, 'understanding-not');
-      expect(find.text('Describe what you do: the equipment, how you start, how you move.'), findsOneWidget);
-      expect(find.byType(ComposerBar), findsOneWidget);
-      expect(find.byKey(_k('composer-mic')), findsOneWidget);
-      expect(find.byKey(_k('composer-plus')), findsOneWidget);
-      expect(find.byKey(_k('composer-camera')), findsOneWidget);
-      await _tapKey(t, 'describe-back');
-      expect(find.byKey(_k('exercise-detail')), findsOneWidget);
-    });
-
-    testWidgets('the coach call shows the loader, then up to 3 cards and the make card', (WidgetTester t) async {
-      final (FakeConvexClient fake, AppDeps _) = await _open(t, flatAbs());
-      fake.defineResult = sampleProposal;
-      fake.defineGate = Completer<void>();
-      await _describe(t, 'floor, legs up, I curl my hips');
-      expect(fake.calls, contains('defineExercise:ux:flat abs:floor, legs up, I curl my hips:'));
-      expect(find.byType(CoachLoader), findsOneWidget);
-      fake.defineGate!.complete();
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await _go(t);
-      expect(find.byType(CoachLoader), findsNothing);
-      expect(find.text('Crunch'), findsOneWidget);
-      expect(find.text('Lie on your back and curl your shoulders up.'), findsOneWidget);
-      expect(find.text('Plank'), findsOneWidget);
-      expect(find.text('You said you hold still on your elbows.'), findsOneWidget);
-      expect(find.text('A new exercise from your words'), findsOneWidget);
-      expect(t.widget<TextField>(find.byKey(_k('make-movement'))).controller!.text, sampleProposal.make.movement);
-    });
-
-    testWidgets('a candidate is saved with correct and the sheet shows the new understanding', (WidgetTester t) async {
-      final (FakeConvexClient fake, AppDeps _) = await _open(t, flatAbs());
-      fake.library['cat:crunch'] = sampleProposal.candidates.first.asLibrary();
-      fake.defineResult = sampleProposal;
-      await _describe(t, 'floor crunch');
-      await t.tap(find.byKey(_k('candidate-0')));
-      await _go(t);
-      await _go(t);
-      expect(fake.calls, contains('correctExercise:ux:flat abs:pick:cat:crunch'));
-      expect(find.byKey(_k('exercise-detail')), findsOneWidget);
-      expect(plain(t, _k('understanding-name')), 'The coach understands this as: Crunch');
-      expect(find.text('You confirmed this.'), findsOneWidget);
-      expect(find.text('Drawing a new picture'), findsOneWidget);
-      // A pick is not "a new exercise from your words": no note is made.
-      expect(fake.calls.where((String c) => c.startsWith('setExerciseNote')), isEmpty);
-    });
-
-    testWidgets('the written movement can be edited; their words become the note', (WidgetTester t) async {
-      final (FakeConvexClient fake, AppDeps _) = await _open(t, flatAbs());
-      fake.defineResult = sampleProposal;
-      await _describe(t, 'floor, legs up, I curl my hips');
-      await _type(t, find.byKey(_k('make-movement')), 'Lie flat and lift the hips.');
-      await t.ensureVisible(find.byKey(_k('make-save')));
-      await t.tap(find.byKey(_k('make-save')));
-      await _go(t);
-      await _go(t);
-      expect(fake.calls, contains('correctExercise:ux:flat abs:make:Flat abs|Lie flat and lift the hips.'));
-      expect(fake.calls, contains('setExerciseNote:ux:flat abs:floor, legs up, I curl my hips'));
-      expect(plain(t, _k('understanding-name')), 'The coach understands this as: Flat abs');
-      expect(find.text('Lie flat and lift the hips.'), findsOneWidget);
-    });
-
-    testWidgets('an existing note is kept: the words do not replace it', (WidgetTester t) async {
-      final (FakeConvexClient fake, AppDeps _) = await _open(t, flatAbs(note: 'my own words'));
-      fake.defineResult = sampleProposal;
-      await _describe(t, 'something else');
-      await t.ensureVisible(find.byKey(_k('make-save')));
-      await t.tap(find.byKey(_k('make-save')));
-      await _go(t);
-      await _go(t);
-      expect(fake.calls.where((String c) => c.startsWith('correctExercise')), hasLength(1));
-      expect(fake.calls.where((String c) => c.startsWith('setExerciseNote')), isEmpty);
-    });
-
-    testWidgets('the coach does not answer: the plain card, then Try again works', (WidgetTester t) async {
-      final (FakeConvexClient fake, AppDeps _) = await _open(t, flatAbs());
-      fake.defineError = const ConvexCallException('boom');
-      await _describe(t, 'floor crunch');
-      expect(find.text('The coach did not answer.'), findsOneWidget);
-      expect(find.byKey(_k('coach-try-again')), findsOneWidget);
-      fake
-        ..defineError = null
-        ..defineResult = sampleProposal;
-      await t.tap(find.byKey(_k('coach-try-again')));
-      await _go(t);
-      expect(fake.calls.where((String c) => c.startsWith('defineExercise')), hasLength(2));
-      expect(find.text('Crunch'), findsOneWidget);
-    });
-
-    testWidgets('after a failure the words can be changed', (WidgetTester t) async {
-      final (FakeConvexClient fake, AppDeps _) = await _open(t, flatAbs());
-      fake.defineError = const ConvexCallException('boom');
-      await _describe(t, 'floor crunch');
-      await t.tap(find.text('Change my words'));
-      await _go(t);
-      expect(find.byType(ComposerBar), findsOneWidget);
-      expect(find.text('floor crunch'), findsOneWidget);
-    });
-
-    testWidgets('offline: says so and does not ask the coach', (WidgetTester t) async {
-      final (FakeConvexClient fake, AppDeps _) = await _open(t, flatAbs(), connected: false);
-      await _describe(t, 'floor crunch');
-      expect(find.text('You are offline. The coach was not asked.'), findsOneWidget);
+      expect(find.byType(ChatScreen), findsOneWidget);
+      expect(find.byKey(_k('exercise-detail')), findsNothing);
+      expect(d.coach.chatContext?.screen, 'my_exercise');
+      expect(d.coach.chatContext?.userExerciseId, 'ux:flat abs');
+      expect(find.text('Exercise \u00b7 Flat abs'), findsOneWidget); // the pin line
+      expect(find.text('What do you really do?'), findsOneWidget); // the composer hint
+      expect(t.widget<TextField>(find.byType(TextField).last).controller!.text, isEmpty);
+      expect(fake.sentContexts, isEmpty); // nothing is sent for him
       expect(fake.calls.where((String c) => c.startsWith('defineExercise')), isEmpty);
     });
 
-    testWidgets('a save that fails stays on the proposal with the reason', (WidgetTester t) async {
+    testWidgets('his first message carries the exercise context', (WidgetTester t) async {
       final (FakeConvexClient fake, AppDeps _) = await _open(t, flatAbs());
-      fake.defineResult = sampleProposal;
-      await _describe(t, 'floor crunch');
-      fake.failNext = const ConvexCallException('That did not save.');
-      await t.tap(find.byKey(_k('candidate-0')));
+      await _tapKey(t, 'understanding-not');
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await _go(t);
-      expect(find.text('That did not save.'), findsOneWidget);
-      expect(find.text('Crunch'), findsOneWidget);
+      await t.enterText(find.byType(TextField).last, 'I do it on the flat floor');
+      await t.pump();
+      await t.tap(find.byKey(_k('composer-send')));
+      await _go(t);
+      expect(fake.sentContexts.single!.screen, 'my_exercise');
+      expect(fake.sentContexts.single!.userExerciseId, 'ux:flat abs');
     });
 
-    testWidgets('leaving while the coach works drops the late answer', (WidgetTester t) async {
+    testWidgets('a draft_exercise card shows old -> new, Approve is sent once, the applied state shows Changed', (WidgetTester t) async {
       final (FakeConvexClient fake, AppDeps _) = await _open(t, flatAbs());
-      fake.defineResult = sampleProposal;
-      fake.defineGate = Completer<void>();
-      await _describe(t, 'floor crunch');
-      await t.tap(find.text('Change my words'));
+      await _tapKey(t, 'understanding-not');
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await _go(t);
-      fake.defineGate!.complete();
+      await t.enterText(find.byType(TextField).last, 'knees bent, curl up');
+      await t.pump();
+      await t.tap(find.byKey(_k('composer-send')));
       await _go(t);
-      expect(find.text('Crunch'), findsNothing);
-      expect(find.byType(ComposerBar), findsOneWidget);
+      final String thread = fake.serverThreads.keys.single;
+      const ExerciseDraft draft = ExerciseDraft(title: 'Floor crunch', changes: <ExerciseDraftChange>[
+        ExerciseDraftChange(label: 'Name', from: 'Flat abs', to: 'Floor crunch'),
+        ExerciseDraftChange(label: 'Movement', to: 'Lie on the floor, curl the shoulders up.'),
+      ]);
+      fake.exerciseDrafted(thread, 'Here is what I understood.', draft);
+      await _go(t);
+      expect(find.text('Exercise'), findsOneWidget);
+      expect(find.text('Floor crunch'), findsOneWidget);
+      expect(find.text('Flat abs \u2192 Floor crunch'), findsOneWidget);
+      expect(find.text('Lie on the floor, curl the shoulders up.'), findsOneWidget);
+      expect(find.text('Approve'), findsOneWidget);
+      await t.tap(find.text('Approve'));
+      await _go(t);
+      expect(fake.sentAnswers.where((ChatAnswer? a) => a?.id == 'approve'), hasLength(1));
+      expect(fake.sentContexts.last!.screen, 'my_exercise');
+      fake.exerciseDrafted(thread, 'x', ExerciseDraft(title: 'Floor crunch', changes: draft.changes, state: 'applied'));
+      await _go(t);
+      expect(find.byKey(_k('log-draft-logged')), findsWidgets);
+      expect(find.text('Changed'), findsWidgets);
+      expect(find.byKey(_k('log-end')), findsOneWidget); // "Changed" and Close
     });
   });
-}
-
-extension on ExerciseCandidate {
-  LibraryExercise asLibrary() => LibraryExercise(exerciseId: exerciseId, name: name, movement: movement);
 }

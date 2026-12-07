@@ -53,6 +53,8 @@ String _what(String name) {
       return 'one exercise';
     case 'rebuild_open_session':
       return 'the whole session';
+    case 'draft_exercise':
+      return 'the exercise';
     default:
       return 'something';
   }

@@ -105,18 +105,29 @@ void main() {
       expect(decodeMyExercise(<String, dynamic>{'myName': 'Leg Press', 'exercise': <String, dynamic>{'name': 'leg press'}}).otherName, isNull);
     });
 
-    test('decodes a proposal: at most 3 candidates, the make card, why when there is no movement', () {
-      final ExerciseProposal p = decodeExerciseProposal(<String, dynamic>{
-        'candidates': <dynamic>[
-          for (int i = 0; i < 5; i++) <String, dynamic>{'exerciseId': 'cat:$i', 'name': 'N$i', 'movement': i == 1 ? '' : 'Move $i', 'why': 'Because $i'},
-        ],
-        'make': <String, dynamic>{'name': 'Mine', 'movement': 'Do it', 'muscles': <dynamic>['abs']},
-        'path': 'ai',
+  });
+
+  group('exercise draft', () {
+    test('a message with an exercise proposal decodes to a draft, not a plan or a log', () {
+      final Message m = Message.fromJson(<String, dynamic>{
+        'id': 'a',
+        'threadId': 't',
+        'role': 'assistant',
+        'text': 'x',
+        'proposal': <String, dynamic>{
+          'type': 'exercise',
+          'title': 'Floor crunch',
+          'state': 'open',
+          'changes': <dynamic>[
+            <String, dynamic>{'label': 'Name', 'from': 'Flat abs', 'to': 'Floor crunch'},
+            <String, dynamic>{'label': 'Movement', 'to': 'Curl up.'},
+          ],
+        },
       });
-      expect(p.candidates, hasLength(3));
-      expect(p.candidates[0].line, 'Move 0');
-      expect(p.candidates[1].line, 'Because 1');
-      expect(p.make.toArgs(), <String, dynamic>{'name': 'Mine', 'movement': 'Do it', 'muscles': <String>['abs']});
+      expect(m.proposal, isNull);
+      expect(m.logDraft, isNull);
+      expect(m.exerciseDraft!.open, isTrue);
+      expect(m.exerciseDraft!.rows, <(String, String)>[('Name', 'Flat abs \u2192 Floor crunch'), ('Movement', 'Curl up.')]);
     });
   });
 
@@ -128,8 +139,6 @@ void main() {
       await k.renameExercise('ux:1', 'New');
       await k.setExerciseNote('ux:1', 'my words');
       await k.confirmExercise('ux:1');
-      await k.correctExercise('ux:1', pickId: 'cat:crunch');
-      await k.correctExercise('ux:1', make: const ExerciseMake(name: 'Mine', movement: 'Do it'));
       await k.mergeExercise('ux:1', 'ux:2');
       await k.unmergeExercise('ux:1');
       await k.archiveExercise('ux:1');
@@ -139,8 +148,6 @@ void main() {
         'commands/userExercises:rename',
         'commands/userExercises:setNote',
         'commands/userExercises:confirm',
-        'commands/userExercises:correct',
-        'commands/userExercises:correct',
         'commands/userExercises:merge',
         'commands/userExercises:unmerge',
         'commands/userExercises:archive',
@@ -149,34 +156,11 @@ void main() {
       expect(c.calls[0], <String, dynamic>{'fn': 'commands/userExercises:ensure', 'token': 't', 'name': 'Flat abs'});
       expect(c.calls[1]['myName'], 'New');
       expect(c.calls[2]['note'], 'my words');
-      expect(c.calls[4]['pick'], <String, dynamic>{'exerciseId': 'cat:crunch'});
-      expect(c.calls[4].containsKey('make'), isFalse);
-      expect(c.calls[5]['make'], <String, dynamic>{'name': 'Mine', 'movement': 'Do it'});
-      expect(c.calls[6]['into'], 'ux:2');
-      expect(c.calls[8]['archived'], true);
-      expect(c.calls[9]['archived'], false);
+      expect(c.calls[4]['into'], 'ux:2');
+      expect(c.calls[6]['archived'], true);
+      expect(c.calls[7]['archived'], false);
     });
 
-    test('define is an action with the words and the files', () async {
-      final _Caller c = _Caller()
-        ..actionResult = <String, dynamic>{
-          'candidates': <dynamic>[<String, dynamic>{'exerciseId': 'cat:x', 'name': 'X', 'movement': 'm', 'why': ''}],
-          'make': <String, dynamic>{'name': 'Y', 'movement': 'ym'},
-        };
-      final ExerciseProposal p = await _client(c).defineExercise(userExerciseId: 'ux:1', words: 'I do this', fileIds: <String>['f1']);
-      expect(p.candidates.single.name, 'X');
-      expect(c.calls.single['words'], 'I do this');
-      expect(c.calls.single['fileIds'], <String>['f1']);
-      expect(c.calls.single['userExerciseId'], 'ux:1');
-    });
-
-    test('a failed action becomes a ConvexCallException without the server text', () async {
-      final _Caller c = _Caller()..actionError = const cx.ConvexException('stack trace here', data: 'busy');
-      await expectLater(
-        _client(c).defineExercise(userExerciseId: 'ux:1', words: 'w'),
-        throwsA(isA<ConvexCallException>().having((ConvexCallException e) => e.message, 'message', 'busy')),
-      );
-    });
   });
 
   group('ExerciseStore', () {
@@ -234,16 +218,6 @@ void main() {
       expect(s.items, hasLength(2));
     });
 
-    test('define waits for the link, and fails when it does not come', () async {
-      final FakeConvexClient fake = FakeConvexClient()..defineResult = sampleProposal;
-      final ExerciseStore down = ExerciseStore(client: fake, isConnected: () => false, waitConnected: () async => false);
-      await expectLater(down.define(flatAbs(), 'words'), throwsA(isA<ConvexCallException>()));
-      expect(fake.calls.where((String x) => x.startsWith('defineExercise')), isEmpty);
-      final ExerciseStore later = ExerciseStore(client: fake, isConnected: () => false, waitConnected: () async => true);
-      final ExerciseProposal p = await later.define(flatAbs(), 'words', fileIds: <String>['f']);
-      expect(p.candidates, hasLength(2));
-      expect(fake.calls.last, 'defineExercise:ux:flat abs:words:f');
-    });
   });
 
   group('texts', () {

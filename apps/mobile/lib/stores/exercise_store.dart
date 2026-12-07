@@ -12,14 +12,11 @@ class ExerciseStore extends ChangeNotifier {
   ExerciseStore({
     required ConvexClient client,
     required bool Function() isConnected,
-    Future<bool> Function()? waitConnected,
   })  : _client = client,
-        _isConnected = isConnected,
-        _waitConnected = waitConnected;
+        _isConnected = isConnected;
 
   final ConvexClient _client;
   final bool Function() _isConnected;
-  final Future<bool> Function()? _waitConnected;
 
   List<MyExercise> items = <MyExercise>[];
   bool loading = true;
@@ -109,24 +106,6 @@ class ExerciseStore extends ChangeNotifier {
   Future<void> unmerge(ExerciseRef r) => _client.unmergeExercise(r.userExerciseId);
   Future<void> archive(MyExercise e, {bool archived = true}) =>
       _client.archiveExercise(e.userExerciseId, archived: archived);
-
-  Future<void> correctWith(MyExercise e, ExerciseCandidate c) =>
-      _client.correctExercise(e.userExerciseId, pickId: c.exerciseId);
-
-  Future<void> correctMake(MyExercise e, ExerciseMake make) => _client.correctExercise(e.userExerciseId, make: make);
-
-  /// Asks the coach. Waits for the link first, as the Start flow does; throws
-  /// [ConvexCallException] when the link does not come or the coach fails.
-  Future<ExerciseProposal> define(MyExercise e, String words, {List<String> fileIds = const <String>[]}) async {
-    if (!_isConnected()) {
-      final Future<bool> Function()? w = _waitConnected;
-      final bool up = w != null && await w();
-      if (!up) {
-        throw const ConvexCallException.unreachable();
-      }
-    }
-    return _client.defineExercise(userExerciseId: e.userExerciseId, words: words, fileIds: fileIds);
-  }
 
   @override
   void dispose() {

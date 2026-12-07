@@ -55,7 +55,6 @@ List<MyExercise> decodeMyExercises(Object? v) => _list(v, decodeMyExercise);
 /// The answer of `queries/userExercises:get`: one exercise, or null.
 MyExercise? decodeMyExerciseOrNull(Object? v) => v is Map ? decodeMyExercise(v) : null;
 
-ExerciseProposal decodeExerciseProposal(Object? v) => ExerciseProposal.fromJson(asMap(normalize(v)));
 
 Thread decodeThread(Object? v) => Thread.fromJson(_doc(v, 'threadId'));
 List<Thread> decodeThreads(Object? v) => _list(v, decodeThread);

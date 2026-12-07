@@ -28,11 +28,3 @@ MyExercise legPress({String understanding = 'person', List<ExerciseRef> same = c
       lastDone: '2026-11-28',
       possiblySameAs: same,
     );
-
-const ExerciseProposal sampleProposal = ExerciseProposal(
-  candidates: <ExerciseCandidate>[
-    ExerciseCandidate(exerciseId: 'cat:crunch', name: 'Crunch', movement: 'Lie on your back and curl your shoulders up.'),
-    ExerciseCandidate(exerciseId: 'cat:plank', name: 'Plank', why: 'You said you hold still on your elbows.'),
-  ],
-  make: ExerciseMake(name: 'Flat abs', movement: 'Lie flat, press your lower back down, lift your legs a little.'),
-);

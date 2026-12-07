@@ -1,3 +1,4 @@
+import 'exercise_draft.dart';
 import 'json_util.dart';
 import 'log_draft.dart';
 
@@ -133,9 +134,10 @@ class ChatContext {
     this.limitId,
     this.noteId,
     this.part,
+    this.userExerciseId,
   });
 
-  /// chat | log | session | exercise | goal | limit | note | program | start
+  /// chat | log | session | exercise | goal | limit | note | program | start | my_exercise
   final String screen;
   final String? openSessionId;
   final String? exerciseId;
@@ -151,6 +153,9 @@ class ChatContext {
   /// The body part key of a new limit, from a tap on the body figure.
   final String? part;
 
+  /// The person's own exercise the chat is about (screen my_exercise, ADR-051).
+  final String? userExerciseId;
+
   Map<String, dynamic> toJson() => <String, dynamic>{
         'screen': screen,
         if (openSessionId != null) 'openSessionId': openSessionId,
@@ -162,6 +167,7 @@ class ChatContext {
         if (limitId != null) 'limitId': limitId,
         if (noteId != null) 'noteId': noteId,
         if (part != null) 'part': part,
+        if (userExerciseId != null) 'userExerciseId': userExerciseId,
       };
 
   static ChatContext? fromJson(Object? v) {
@@ -179,6 +185,7 @@ class ChatContext {
       limitId: strOrNull(v['limitId']),
       noteId: strOrNull(v['noteId']),
       part: strOrNull(v['part']),
+      userExerciseId: strOrNull(v['userExerciseId']),
     );
   }
 }
@@ -243,7 +250,7 @@ class CoachPlan {
   final List<(String, String)> rows;
 
   static CoachPlan? fromJson(Object? v) {
-    if (v is! Map || v['type'] == 'log') {
+    if (v is! Map || v['type'] == 'log' || v['type'] == 'exercise') {
       return null;
     }
     final Object? raw = v['exercises'];
@@ -291,6 +298,7 @@ class Message {
     this.proposal,
     this.turnId,
     this.logDraft,
+    this.exerciseDraft,
     this.entryId,
   });
 
@@ -305,6 +313,9 @@ class Message {
 
   /// A log the coach drafted in the log chat (`proposal.type == "log"`).
   final LogDraft? logDraft;
+
+  /// What the coach drafted for the person's exercise (`proposal.type == "exercise"`, ADR-051).
+  final ExerciseDraft? exerciseDraft;
 
   /// Set on the fixed reply to Done: the entry the log wrote.
   final String? entryId;
@@ -363,6 +374,7 @@ class Message {
       question: CoachQuestion.fromJson(j['question']),
       proposal: CoachPlan.fromJson(j['proposal']),
       logDraft: LogDraft.fromJson(j['proposal']),
+      exerciseDraft: ExerciseDraft.fromJson(j['proposal']),
       turnId: strOrNull(j['turnId']),
       entryId: strOrNull(j['entryId']),
     );

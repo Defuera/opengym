@@ -181,6 +181,8 @@ void main() {
     expect(find.widgetWithText(TextField, 'I did three sets of squats'), findsOneWidget);
     expect(fake.transcribedFiles, hasLength(1));
     expect(find.byType(ComposerBar), findsOneWidget); // still open: nothing saved yet
+    await t.tap(find.byKey(const ValueKey<String>('composer-edit'))); // Edit stops the countdown; Send is back
+    await t.pump();
     await t.tap(find.byKey(_send));
     await t.pumpAndSettle();
     expect(_got(t), 'got:I did three sets of squats||');
@@ -240,6 +242,7 @@ void sheetCountdownTests() {
     await _open(t);
     await _speakInSheet(t);
     expect(find.byKey(const ValueKey<String>('composer-edit')), findsOneWidget);
+    expect(find.byKey(_send), findsNothing);
     await t.pump(const Duration(milliseconds: 1500));
     expect(find.byType(ComposerBar), findsOneWidget);
     await t.pump(const Duration(milliseconds: 700));
@@ -254,6 +257,7 @@ void sheetCountdownTests() {
     await t.pump();
     await t.pump(const Duration(seconds: 5));
     expect(find.byType(ComposerBar), findsOneWidget);
+    expect(find.byKey(_send), findsOneWidget);
     expect(find.widgetWithText(TextField, 'I did three sets of squats'), findsOneWidget);
     expect(t.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isTrue);
   });

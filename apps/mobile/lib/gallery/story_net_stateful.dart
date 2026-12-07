@@ -66,7 +66,7 @@ class _ComposerDemoState extends State<ComposerDemo> {
   }
 }
 
-/// The send countdown after a voice transcript (ADR-050): the Edit button, its border half filled.
+/// The send countdown after a voice transcript (ADR-050): the Edit button alone, its border half filled.
 class ComposerCountdownDemo extends StatefulWidget {
   const ComposerCountdownDemo({super.key});
 
@@ -86,6 +86,29 @@ class _ComposerCountdownDemoState extends State<ComposerCountdownDemo> {
   @override
   Widget build(BuildContext context) {
     return ComposerBar(controller: _c, onSend: () {}, countdown: 0.5, onEdit: () {});
+  }
+}
+
+/// The loading state while a recording is read (ADR-050): one spinner button in the send place.
+class ComposerTranscribingDemo extends StatefulWidget {
+  const ComposerTranscribingDemo({super.key});
+
+  @override
+  State<ComposerTranscribingDemo> createState() => _ComposerTranscribingDemoState();
+}
+
+class _ComposerTranscribingDemoState extends State<ComposerTranscribingDemo> {
+  final TextEditingController _c = TextEditingController();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ComposerBar(controller: _c, onSend: () {}, transcribing: true, onDiscardVoice: () {});
   }
 }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opengym/app/deps.dart';
@@ -100,21 +102,46 @@ void main() {
     await t.pump(const Duration(seconds: 5));
     expect(fake.sentContexts, isEmpty);
     expect(_field(t), _heard);
+    expect(find.byKey(_send), findsOneWidget); // the normal state is back
     await t.tap(find.byKey(_send)); // by hand, as before
     await t.pump();
     expect(fake.sentContexts, hasLength(1));
   });
 
-  testWidgets('Send during the countdown sends at once, and the timer does not send again', (WidgetTester t) async {
+  testWidgets('during the countdown the slot holds Edit only: no Send, no mic', (WidgetTester t) async {
     final (FakeConvexClient fake, AppDeps _) = await _open(t);
     await _speak(t);
+    expect(find.byKey(_edit), findsOneWidget);
+    expect(find.byKey(_send), findsNothing);
+    expect(find.byKey(_mic), findsNothing);
     await t.pump(const Duration(milliseconds: 600));
-    await t.tap(find.byKey(_send));
+    expect(find.byKey(_send), findsNothing);
+    await t.pump(const Duration(seconds: 3));
+    expect(fake.sentContexts, hasLength(1)); // waiting sends, once
+  });
+
+  testWidgets('while transcribing the slot holds one button with a spinner; tapping it cancels', (WidgetTester t) async {
+    final (FakeConvexClient fake, AppDeps _) = await _open(t);
+    fake.transcribeGate = Completer<void>();
+    await t.tap(find.byKey(_mic));
     await t.pump();
-    expect(fake.sentContexts, hasLength(1));
+    await t.tap(find.byKey(_stop));
+    for (int i = 0; i < 6; i++) {
+      await t.pump(const Duration(milliseconds: 10));
+    }
+    const ValueKey<String> cancel = ValueKey<String>('composer-cancel-transcribe');
+    expect(find.byKey(cancel), findsOneWidget);
+    expect(find.descendant(of: find.byKey(cancel), matching: find.byType(CircularProgressIndicator)), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget); // no second spinner
+    expect(find.byKey(_send), findsNothing);
+    expect(find.byKey(_mic), findsNothing);
     expect(find.byKey(_edit), findsNothing);
-    await t.pump(const Duration(seconds: 5));
-    expect(fake.sentContexts, hasLength(1));
+    await t.tap(find.byKey(cancel));
+    await t.pump();
+    expect(find.byKey(cancel), findsNothing);
+    fake.transcribeGate!.complete();
+    await t.pump(const Duration(seconds: 3));
+    expect(fake.sentContexts, isEmpty);
   });
 
   testWidgets('typing in the field cancels the countdown; the text stays', (WidgetTester t) async {

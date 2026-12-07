@@ -40,6 +40,7 @@ final List<GalleryStory> galleryStories = <GalleryStory>[
   const GalleryStory(title: 'AttachmentChip', builder: attachmentStory),
   GalleryStory(title: 'ComposerBar', builder: (BuildContext c) => const ComposerDemo()),
   GalleryStory(title: 'ComposerBar send countdown', builder: (BuildContext c) => const ComposerCountdownDemo()),
+  GalleryStory(title: 'ComposerBar transcribing', builder: (BuildContext c) => const ComposerTranscribingDemo()),
   const GalleryStory(title: 'ThreadCard', builder: threadCardStory),
   GalleryStory(title: 'ChipStrip', builder: (BuildContext c) => const ChipStripDemo()),
   const GalleryStory(title: 'NavBar', builder: navBarStory),

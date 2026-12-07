@@ -112,8 +112,9 @@ URL, POSTs the bytes to it and registers the file.
 
 Voice in the composer (chat, comment sheet): a recording
 becomes text in the field (ADR-034). A 2-second countdown then starts (ADR-050,
-`lib/stores/auto_send.dart`): the Edit button's border fills, and the message
-sends by itself unless the person taps Edit, types, or leaves the screen.
+`lib/stores/auto_send.dart`): one button in the send place shows a spinner while
+the text is read, then Edit with a filling border (no Send). The message sends by
+itself unless the person taps Edit, types, or leaves the screen.
 
 Exercise chat (ADR-051): "This is not what I do" on the exercise sheet opens the
 one chat in a new thread with the context `my_exercise` (`lib/screens/exercise_chat.dart`).

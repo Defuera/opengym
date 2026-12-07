@@ -45,3 +45,12 @@ ADR-034 put the transcript in the text field and left the send to the person. Ev
 - Metric 2: reports from the owner of a voice message sent with a wrong text that he could not stop. Before = none (not possible before). Expected = 0.
 - Read date: 2026-12-21.
 - The app does not count these today and no analytics are added here. The read is therefore the owner's report, unless a counter is added later.
+
+## Addendum 2026-12-07: one button only
+
+The owner's words: "And for the sending button with countdown, it looks good, but no need for two buttons. At this moment, just one button should be displayed, which is first kind of loading because it's transcribing, and then it is edit because you can. So because you will allow user to edit the text"
+
+- The action slot (where Send and the mic sit) holds one button through the whole voice flow. While the recording is read it is a loading button (a spinner in the standard composer button frame). Tapping it cancels the transcription; the separate cancel button is gone. When the text lands it becomes the Edit button with the filling border.
+- During the countdown there is no Send button and no mic. Sending at once is no longer possible: waiting 2 seconds sends. This replaces the "Send during the countdown sends at once" line above and the Edit button "left of Send".
+- Tap on Edit: the countdown stops, the field takes focus, and the slot shows the normal state (Send when there is text). Every other cancel reason and the failed-transcript note with "Try again" stay as above.
+- The exercise describe screen no longer exists; the chat and the comment sheet are the two places that use the composer.

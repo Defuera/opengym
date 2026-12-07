@@ -100,18 +100,18 @@ class ComposerBar extends StatelessWidget {
   final List<double> recordLevels;
 
   /// True: the recording is being turned into text. The field is replaced by a
-  /// quiet "Transcribing…" line and the mic is off.
+  /// quiet "Transcribing…" line and one button in the send place shows a spinner (tap: cancel). The mic is off.
   final bool transcribing;
 
   /// Set with [voiceNote] when the same recording can be read again.
   final VoidCallback? onRetryVoice;
 
   /// Drops the kept recording (the close mark next to the retry). While
-  /// transcribing it is the cancel button.
+  /// transcribing the one button in the send place (a spinner) calls it.
   final VoidCallback? onDiscardVoice;
 
   /// 0..1 while a send countdown runs (after a voice transcript), else null.
-  /// An Edit button whose border fills to this value shows left of send.
+  /// The Edit button, its border filled to this value, shows alone in the place of send (no send, no mic).
   final double? countdown;
 
   /// Tap on Edit: the screen stops the countdown and focuses the field.
@@ -228,6 +228,11 @@ class ComposerBar extends StatelessWidget {
                         builder: (BuildContext c, Widget? w) {
                           final bool hasText = controller.text.trim().isNotEmpty;
                           final bool ready = hasText || attachments.isNotEmpty || sendWhenEmpty;
+                          final double? cd = countdown;
+                          // The countdown (ADR-050): one button only, Edit with the filling border. No send, no mic.
+                          if (cd != null) {
+                            return EditRing(key: const ValueKey<String>('composer-edit'), progress: cd, onTap: onEdit);
+                          }
                           final Widget mic = _RoundTap(
                             key: const ValueKey<String>('composer-mic'),
                             icon: Icons.mic_none,
@@ -236,19 +241,12 @@ class ComposerBar extends StatelessWidget {
                           if (onSend == null || (!ready && !sending && onMic != null)) {
                             return onMic == null ? const SizedBox.shrink() : mic;
                           }
-                          final double? cd = countdown;
                           final Widget send = _SendTap(
                             label: sendLabel,
                             sending: sending,
                             onTap: (sending || off || !ready) ? null : onSend,
                           );
                           // Attachments and an empty field: the mic stays beside send, so the person can still speak the comment.
-                          if (cd != null) {
-                            return Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
-                              EditRing(key: const ValueKey<String>('composer-edit'), progress: cd, onTap: onEdit),
-                              send,
-                            ]);
-                          }
                           if (onMic != null && !sending && !hasText) {
                             return Row(mainAxisSize: MainAxisSize.min, children: <Widget>[mic, send]);
                           }
@@ -266,24 +264,20 @@ class ComposerBar extends StatelessWidget {
     );
   }
 
-  /// Same frame, one quiet row while the text is fetched: a small spinner,
-  /// "Transcribing…", and cancel at the right. The mic is not there.
+  /// Same frame, one quiet row while the text is fetched: "Transcribing…" and
+  /// one button in the send place. It shows a spinner; tapping it cancels.
+  /// The mic is not there.
   Widget _transcribingRow() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
       child: Row(
         children: <Widget>[
-          const SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(strokeWidth: 2.5, color: OG.mute),
-          ),
-          const SizedBox(width: 10),
           Expanded(child: Text('Transcribing…', key: const ValueKey<String>('transcribing'), style: OG.muted())),
-          _RoundTap(
-            key: const ValueKey<String>('composer-cancel-transcribe'),
-            icon: Icons.close,
+          _SendTap(
+            label: 'Cancel transcribing',
+            sending: true,
             onTap: onDiscardVoice,
+            buttonKey: const ValueKey<String>('composer-cancel-transcribe'),
           ),
         ],
       ),

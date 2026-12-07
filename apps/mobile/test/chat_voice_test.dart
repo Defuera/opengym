@@ -156,7 +156,11 @@ void main() {
     expect(fake.serverFiles, isEmpty);
     expect(fake.serverMessages[d.coach.currentId] ?? const <Object>[], isEmpty);
     expect(fake.sentContexts, isEmpty);
-    // The person sends it as a typed message, with the screen context of a typed one.
+    // The countdown runs: Edit is the one button in the slot. Edit brings Send back.
+    expect(find.byKey(const ValueKey<String>('composer-edit')), findsOneWidget);
+    expect(find.byKey(_send), findsNothing);
+    await t.tap(find.byKey(const ValueKey<String>('composer-edit')));
+    await t.pump();
     expect(find.byKey(_send), findsOneWidget);
     await t.tap(find.byKey(_send));
     await _drain(t);

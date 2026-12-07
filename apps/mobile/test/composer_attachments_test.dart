@@ -76,6 +76,8 @@ void main() {
     expect(find.byType(AttachmentThumb), findsNWidgets(2));
     expect(find.byKey(const ValueKey<String>('thumb-remove')), findsNWidgets(2));
     expect(d.coach.attachments.length, 2);
+    await t.tap(find.byKey(const ValueKey<String>('composer-edit'))); // Edit stops the countdown; Send is back
+    await t.pump();
     await t.tap(find.byKey(_send));
     await t.pumpAndSettle();
     expect(d.coach.attachments, isEmpty);

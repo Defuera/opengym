@@ -138,3 +138,7 @@ Seen on the owner's Pixel (crash log, `NoSuchMethodError` in `cachet.plugins.hea
 - The channel catches errors of every kind, so a write can never stop the app.
 - Verified on the Pixel on 2026-12-03: after this change Health Connect lists Gym Days with "Contributed Data: true" and counts its writes; the app stayed up. Not verified: what the Health Connect screens and the Google Health app show for these records.
 - Same day: heart rate is read only inside the time of each store workout. Reading 14 days of all samples ran the app out of memory on the same phone.
+
+## Addendum 2026-12-08: a changed start or end time is written again
+
+The once-per-session rule gets one exception (ADR-053). When the start or end of a session that is already written changes, by the session Edit screen or by a time draft the person approves in the coach chat, and the writer switch is on, the app writes it again with the same `clientRecordId` and `clientRecordVersion` + 1. Health Connect keeps the record with the highest version (Verified, reference page of `Metadata` read 2026-12-08, see ADR-053). The tracker prefs keep the version and the written start and end per session id; an id written before this change counts as version 1. A change of anything else (sets, notes) writes nothing. iPhone: the plugin has no record id, so nothing is written again there. A record written by the plugin before 2026-12-03 has no client record id and is not replaced (Inferred).

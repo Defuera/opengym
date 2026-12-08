@@ -67,3 +67,4 @@ This directory holds the Architecture Decision Records (ADRs) for Gym Days (Open
 | [050](050-send-voice-message-after-countdown.md) | A Voice Message Sends Itself After a 2-Second Countdown | Accepted (owner) |
 | [051](051-define-an-exercise-in-chat.md) | Saying What an Exercise Really Is Happens in the Coach Chat, With a Draft Card | Accepted (owner's words); details Proposed |
 | [052](052-import-and-export-in-settings.md) | Import and Export Live in Settings; Export Makes a CSV and Opens the Share Sheet | Accepted (owner's words) |
+| [053](053-fix-session-times-in-chat.md) | Fixing a Session He Forgot to Finish Happens in the Coach Chat, With a Draft Card | Accepted (owner's words); details Proposed |

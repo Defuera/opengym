@@ -4,6 +4,7 @@ import 'package:opengym/app/deps.dart';
 import 'package:opengym/data/convex_types.dart';
 import 'package:opengym/data/outbox_ops.dart';
 import 'package:opengym/models.dart';
+import 'package:opengym/screens/chat_screen.dart';
 import 'package:opengym/screens/home_screen.dart';
 import 'package:opengym/screens/session_recap_screen.dart';
 import 'package:opengym/screens/session_screen.dart';
@@ -70,10 +71,11 @@ Future<(FakeConvexClient, AppDeps)> _open(
   WidgetTester t,
   Session s, {
   bool openEdit = false,
+  bool connected = false,
 }) async {
   _tall(t);
   final FakeConvexClient fake = FakeConvexClient();
-  final AppDeps d = await testDeps(fake, connected: false, sessions: <Session>[_other, s]);
+  final AppDeps d = await testDeps(fake, connected: connected, sessions: <Session>[_other, s]);
   // As in compose.dart: an edit goes to the outbox under the same id.
   d.store.onSessionRemoved = (String id) => d.outbox.removeSession(id);
   d.store.onSessionEdited = (String id) => d.outbox.saveSession(d.store.sessionById(id)!);
@@ -172,6 +174,34 @@ void main() {
       expect(d.store.sessionById('a1'), isNull);
       await _outbox(t);
       expect(d.outbox.ops.map((o) => o.type).toList(), contains(OutboxOp.sessionRemove));
+    });
+  });
+
+  group('edit with the coach', () {
+    testWidgets('is the first choice of the menu and opens a chat pinned to the session', (WidgetTester t) async {
+      final (FakeConvexClient fake, AppDeps d) = await _open(t, _gym(), connected: true);
+      await t.tap(find.byKey(const ValueKey<String>('recap-menu')));
+      await t.pumpAndSettle();
+      final double coach = t.getTopLeft(_key('recap-edit-coach')).dy;
+      expect(coach, lessThan(t.getTopLeft(_key('recap-edit')).dy));
+      expect(coach, lessThan(t.getTopLeft(_key('recap-delete')).dy));
+      expect(find.text('Edit with the coach'), findsOneWidget);
+      await t.tap(_key('recap-edit-coach'));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await t.pumpAndSettle();
+      expect(find.byType(ChatScreen), findsOneWidget);
+      expect(d.coach.chatContext?.screen, 'session');
+      expect(d.coach.chatContext?.openSessionId, 's1');
+      expect(find.text('Session \u00b7 Gym Upper'), findsOneWidget);
+      expect(find.text('What should change?'), findsOneWidget);
+      expect(t.widget<TextField>(find.byType(TextField).last).controller!.text, isEmpty);
+      expect(fake.sentContexts, isEmpty);
+      await t.enterText(find.byType(TextField).last, 'I forgot to finish');
+      await t.pump();
+      await t.tap(_key('composer-send'));
+      await t.pumpAndSettle();
+      expect(fake.sentContexts.single!.screen, 'session');
+      expect(fake.sentContexts.single!.openSessionId, 's1');
     });
   });
 

@@ -22,6 +22,7 @@ import 'comment_photos.dart';
 import 'entry_screen.dart';
 import 'place_mark_view.dart';
 import 'session_edit_screen.dart';
+import 'session_edit_chat.dart';
 import 'session_screen.dart';
 import 'start_flow.dart';
 
@@ -102,12 +103,13 @@ class _SessionRecapScreenState extends State<SessionRecapScreen> {
     ));
   }
 
-  /// Edit and Delete live behind the menu button at the top right.
+  /// Edit with the coach, Edit and Delete live behind the menu button at the top right.
   Future<void> _menu(Session s) async {
     final String? c = await showChoiceSheet(
       context,
       title: 'Session',
       choices: const <SheetChoice>[
+        SheetChoice(value: 'coach', label: 'Edit with the coach', key: ValueKey<String>('recap-edit-coach')),
         SheetChoice(value: 'edit', label: 'Edit', key: ValueKey<String>('recap-edit')),
         SheetChoice(value: 'delete', label: 'Delete', variant: OgVariant.plain, key: ValueKey<String>('recap-delete')),
       ],
@@ -115,7 +117,9 @@ class _SessionRecapScreenState extends State<SessionRecapScreen> {
     if (!mounted) {
       return;
     }
-    if (c == 'edit') {
+    if (c == 'coach') {
+      await openEditSessionChat(Navigator.of(context), widget.deps, s);
+    } else if (c == 'edit') {
       _edit(s);
     } else if (c == 'delete') {
       await _delete();

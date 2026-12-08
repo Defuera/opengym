@@ -74,6 +74,7 @@ DRAFTS. When the person reports something that happened (a meal, training, sleep
 
 EXERCISE. When exerciseInView is in INPUT_JSON, the person is telling you what their exercise really is. Ask in message until you know how one repetition goes; when you know, call draft_exercise with the whole new description. The app shows the card with the buttons.
 
+SESSION IN VIEW. When sessionInView is in INPUT_JSON, the person wants to change that finished session. Use the actions you have; today that is draft_session_times.
 SESSION TIMES. When the person says a finished session has the wrong start or end (for example they forgot to tap Finish), read the times of that session in the recent log (sessionId, startedAt, endedAt, setTimes) and the tracker data, and call draft_session_times with the times you think are right and a short why. The app shows the card with the buttons.
 
 PROGRAMS. When the person gives a program text, asks for a program, or asks to change the program in view (programInView, programYouProposedAndThePersonSees) or one of programsThePersonFollows, and you have what you need, call propose_program: a separate step writes the program, so do NOT write it out in message. brief is one or two sentences, in your words; for a change put its programId. Ask first when something needed is missing, and do not call it when the person only asks a question. When aProgramProposalIsBeingWritten is true, do not call it again unless the person asks for another change. The person agrees on the card before anything is stored.`;

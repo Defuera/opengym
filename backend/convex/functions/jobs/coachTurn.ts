@@ -20,6 +20,7 @@ import { allPlaces } from "../lib/placesDb";
 import { liveProgramDocs } from "../lib/programsDb";
 import { readableExercise, toLibrary } from "../lib/exercisesDb";
 import { userRows } from "../lib/userExercisesDb";
+import { sessionInView } from "../lib/sessionInViewDb";
 import { exerciseStamp } from "../model/openSession";
 import { notDoneLine } from "../model/coachTools";
 import { SESSION_TIMES_DEFAULT_QUESTION } from "../model/sessionTimesDraft";
@@ -116,9 +117,12 @@ export const input = internalQuery({
     const exDraft = await openExerciseDraft(ctx, userId, threadId);
     const timesDraft = await openSessionTimesDraft(ctx, userId, threadId);
     const mine = hint.screen === "my_exercise" && hint.userExerciseId ? await exerciseOfTheThread(ctx, userId, hint.userExerciseId) : null;
+    // "Edit with the coach" (ADR-053): a finished session of the person, as raw data. Nothing when it is not theirs.
+    const pastSession = hint.screen === "session" && hint.openSessionId ? await sessionInView(ctx, userId, hint.openSessionId, chat.data.timeZone) : null;
     const turn = {
       ...screen,
       ...(mine ? { exerciseInView: mine } : {}),
+      ...(pastSession ? { sessionInView: pastSession } : {}),
       ...(answers.length > 0 ? { afterSession: answers } : {}),
       ...editables,
       ...(program ?? {}),

@@ -11,21 +11,22 @@ class SetBadge extends StatelessWidget {
     this.number,
     this.done = false,
     this.accent = false,
-    this.dashed = false,
+    this.add = false,
   });
 
   final int? number;
   final bool done;
   final bool accent;
-  final bool dashed;
+  /// The plus of "Add set": a solid ink circle, like every other button (owner, 2026-12-07: no dashed lines on things you tap).
+  final bool add;
 
   @override
   Widget build(BuildContext context) {
-    final bool dim = dashed || (done && !accent);
+    final bool dim = done && !accent;
     final Color fill = accent ? OG.accent : Colors.transparent;
     final Color edge = accent ? OG.accent : (dim ? OG.mute : OG.ink);
     final Color fg = accent ? OG.white : (dim ? OG.mute : OG.ink);
-    final Widget inner = dashed
+    final Widget inner = add
         ? Icon(Icons.add, size: 16, color: fg)
         : Text('${number ?? ''}', style: OG.body(size: 13, weight: FontWeight.w800, color: fg));
     return Container(
@@ -35,41 +36,10 @@ class SetBadge extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: fill,
-        border: dashed ? null : Border.all(color: edge, width: 2),
+        border: Border.all(color: edge, width: 2),
       ),
-      foregroundDecoration: dashed ? _DashedCircle(edge) : null,
       child: inner,
     );
-  }
-}
-
-class _DashedCircle extends Decoration {
-  const _DashedCircle(this.color);
-
-  final Color color;
-
-  @override
-  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _DashedCirclePainter(color);
-}
-
-class _DashedCirclePainter extends BoxPainter {
-  _DashedCirclePainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Offset offset, ImageConfiguration cfg) {
-    final Size s = cfg.size ?? Size.zero;
-    final Paint p = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    final Rect r = (offset & s).deflate(1);
-    const int dashes = 12;
-    for (int i = 0; i < dashes; i++) {
-      final double a = i * 2 * 3.141592653589793 / dashes;
-      canvas.drawArc(r, a, 2 * 3.141592653589793 / dashes * 0.55, false, p);
-    }
   }
 }
 
@@ -162,7 +132,7 @@ class SetRow extends StatelessWidget {
   }
 }
 
-/// Last list item: dashed badge and "Add set".
+/// Last list item: plus badge and "Add set".
 class AddSetRow extends StatelessWidget {
   const AddSetRow({super.key, required this.onTap});
 
@@ -177,9 +147,9 @@ class AddSetRow extends StatelessWidget {
         height: 46,
         child: Row(
           children: <Widget>[
-            const SetBadge(dashed: true),
+            const SetBadge(add: true),
             const SizedBox(width: 14),
-            Text('Add set', style: OG.body(size: 15, weight: FontWeight.w700, color: OG.mute)),
+            Text('Add set', style: OG.body(size: 15, weight: FontWeight.w700)),
           ],
         ),
       ),

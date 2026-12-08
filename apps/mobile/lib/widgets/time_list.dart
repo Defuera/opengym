@@ -229,9 +229,9 @@ class _AddRow extends StatelessWidget {
         height: 46,
         child: Row(
           children: <Widget>[
-            const SetBadge(dashed: true),
+            const SetBadge(add: true),
             const SizedBox(width: 14),
-            Text('Add round', style: OG.body(size: 15, weight: FontWeight.w700, color: OG.mute)),
+            Text('Add round', style: OG.body(size: 15, weight: FontWeight.w700)),
           ],
         ),
       ),

@@ -13,6 +13,7 @@ import 'package:opengym/widgets/composer_bar.dart';
 import 'support/entry_fixtures.dart';
 import 'support/fake_convex_client.dart';
 import 'support/test_deps.dart';
+import 'support/dismiss_sheet.dart';
 
 /// The one button of the shared composer saves the note.
 Finder _save() => find.byKey(const ValueKey<String>('composer-send'));
@@ -135,7 +136,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Camera'), findsNothing);
     expect(find.text('Photo library'), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey<String>('og-sheet-close')));
+    await dismissSheet(t);
     await t.pumpAndSettle();
     p.photos = <UploadItem>[upload('a.jpg'), upload('b.jpg'), upload('c.jpg')];
     await _attach(t, 'Photo library');

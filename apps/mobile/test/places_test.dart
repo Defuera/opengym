@@ -13,6 +13,7 @@ import 'support/set_taps.dart';
 import 'support/fake_convex_client.dart';
 import 'support/sheet_fixtures.dart';
 import 'support/test_deps.dart';
+import 'support/dismiss_sheet.dart';
 
 const Place _home =
     Place(id: 'home', name: 'Home', text: 'Two dumbbells, a mat.');
@@ -266,7 +267,7 @@ void main() {
           find.descendant(
               of: find.byType(BottomSheet), matching: find.byIcon(Icons.check)),
           findsOneWidget);
-      await t.tap(find.byKey(const ValueKey<String>('og-sheet-close')));
+      await dismissSheet(t);
       await t.pumpAndSettle();
       expect(find.text('Two dumbbells, a mat.'), findsNothing);
     });

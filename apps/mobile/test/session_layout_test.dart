@@ -8,6 +8,7 @@ import 'package:opengym/store.dart';
 import 'package:opengym/theme.dart';
 
 import 'support/load_fonts.dart';
+import 'support/dismiss_sheet.dart';
 
 Future<AppStore> _open(
   WidgetTester t, {
@@ -73,7 +74,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text(long), findsOneWidget);
     expect(find.text('Side delts, shins'), findsNWidgets(2)); // under the title, and in the sheet
-    await t.tap(find.byKey(const ValueKey<String>('og-sheet-close')));
+    await dismissSheet(t);
     await t.pumpAndSettle();
     expect(find.text(long), findsNothing);
   });

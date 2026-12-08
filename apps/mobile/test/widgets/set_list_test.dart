@@ -4,6 +4,7 @@ import 'package:opengym/widgets/exercise_card.dart';
 import 'package:opengym/widgets/exercise_carousel.dart';
 import 'package:opengym/widgets/set_list.dart';
 import 'package:opengym/widgets/time_list.dart';
+import '../support/dismiss_sheet.dart';
 
 Widget _wrap(Widget child) => MaterialApp(
       home: Scaffold(body: SingleChildScrollView(child: child)),
@@ -94,7 +95,7 @@ void main() {
     expect(_rich('6 × 70 kg'), findsOneWidget);
     await t.drag(_rich('6 × 70 kg'), const Offset(-400, 0));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey<String>('og-sheet-close')));
+    await dismissSheet(t);
     await t.pumpAndSettle();
     expect(removed, isEmpty);
     expect(_rich('6 × 70 kg'), findsOneWidget);

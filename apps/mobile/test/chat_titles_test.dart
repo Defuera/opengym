@@ -5,6 +5,7 @@ import 'package:opengym/screens/threads_screen.dart';
 
 import 'support/fake_convex_client.dart';
 import 'support/test_deps.dart';
+import 'support/dismiss_sheet.dart';
 
 /// Opens the thread list from a plain Home page, so Back has a route to pop to.
 Future<(FakeConvexClient, AppDeps)> _open(WidgetTester t, {bool withThread = false}) async {
@@ -124,7 +125,7 @@ void main() {
     expect(fake.serverThreads.containsKey('old'), isTrue);
     await t.tap(del);
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey<String>('og-sheet-close')));
+    await dismissSheet(t);
     await t.pumpAndSettle();
     expect(fake.serverThreads.containsKey('old'), isTrue);
     await t.tap(del);

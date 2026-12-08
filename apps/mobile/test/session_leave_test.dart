@@ -6,6 +6,7 @@ import 'package:opengym/screens/session_screen.dart';
 
 import 'support/fake_convex_client.dart';
 import 'support/sheet_fixtures.dart';
+import 'support/dismiss_sheet.dart';
 
 StartProposal _proposal(String exercise, {String rationale = 'Legs are due'}) => StartProposal(
       kind: 'gym',
@@ -88,7 +89,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Discard session'));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey<String>('og-sheet-close')));
+    await dismissSheet(t);
     await t.pumpAndSettle();
     expect(d.store.active, isNotNull);
     expect(find.byType(SessionScreen), findsOneWidget);
@@ -107,7 +108,7 @@ void main() {
     expect(d.store.active!.exercises.length, 2);
     await t.tap(find.byIcon(Icons.close).first);
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey<String>('og-sheet-close')));
+    await dismissSheet(t);
     await t.pumpAndSettle();
     expect(d.store.active!.exercises.length, 2);
     await t.tap(find.byIcon(Icons.close).first);
@@ -136,12 +137,16 @@ void main() {
     final int before = d.store.sessions.length;
     d.store.completeSet();
     await t.pump();
-    for (final Finder dismiss in <Finder>[find.text('Keep going'), find.byKey(const ValueKey<String>('og-sheet-close'))]) {
+    for (final bool outside in <bool>[false, true]) {
       await t.tap(find.text('Finish session'));
       await t.pumpAndSettle();
       expect(find.text('Finish this session?'), findsOneWidget);
       expect(find.text('Every set is done.'), findsOneWidget);
-      await t.tap(dismiss);
+      if (outside) {
+        await dismissSheet(t);
+      } else {
+        await t.tap(find.text('Keep going'));
+      }
       await t.pumpAndSettle();
       expect(d.store.active, isNotNull);
       expect(d.store.sessions.length, before);
@@ -155,11 +160,11 @@ void main() {
     expect(find.text('1 set is not done. It is not saved.'), findsOneWidget);
   });
 
-  testWidgets('closing the sheet stays; system back opens it', (WidgetTester t) async {
+  testWidgets('a tap outside the sheet stays; system back opens it', (WidgetTester t) async {
     final (FakeConvexClient _, AppDeps d) = await _openProposal(t);
     await t.tap(find.byIcon(Icons.arrow_back));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey<String>('og-sheet-close')));
+    await dismissSheet(t);
     await t.pumpAndSettle();
     expect(find.text('Leave this session?'), findsNothing);
     expect(find.byType(SessionScreen), findsOneWidget);

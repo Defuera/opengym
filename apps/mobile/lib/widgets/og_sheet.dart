@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
-import 'og_icon_button.dart';
 
 /// Share of the screen a sheet may fill. The rest stays visible, so a tap there closes the sheet.
 const double ogSheetMaxHeight = 0.9;
 
-/// The one bottom sheet of the app. Every sheet closes three ways: drag it down,
-/// tap outside it, or tap the X (top right). It has a drag handle and a header
-/// row with the optional [title] and the X.
+/// The one bottom sheet of the app. It has no close button (owner's rule,
+/// 2026-12-08). Every sheet closes three ways: drag it down, tap outside it, or
+/// the system Back. The drag handle is the hint for the swipe (ADR-049). A sheet
+/// with the optional [title] shows it under the handle.
 ///
 /// [builder] makes the content. By default the content scrolls inside the sheet
 /// and keeps clear of the keyboard; the handle and the header stay put and drag
 /// the sheet. With [scroll] false the content is a bounded column (it should
 /// scroll its own middle part and keep the footer in view). Returns what the
-/// content pops (the X and a drag pop null).
+/// content pops (a drag and a tap outside pop null).
 Future<T?> showOgSheet<T>(
   BuildContext context,
   WidgetBuilder builder, {
@@ -65,27 +65,11 @@ class _OgSheetBody extends StatelessWidget {
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: title == null
-                        ? const SizedBox.shrink()
-                        : Text(title!,
-                            maxLines: 2, overflow: TextOverflow.ellipsis, style: OG.display(24)),
-                  ),
-                  const SizedBox(width: 12),
-                  KeyedSubtree(
-                    key: const ValueKey<String>('og-sheet-close'),
-                    child: OgIconButton(
-                      icon: Icons.close,
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ),
-                ],
+            if (title != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                child: Text(title!, maxLines: 2, overflow: TextOverflow.ellipsis, style: OG.display(24)),
               ),
-            ),
             Flexible(
               child: scroll
                   ? SingleChildScrollView(

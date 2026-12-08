@@ -13,6 +13,7 @@ import 'package:opengym/widgets/og_button.dart';
 
 import 'support/fake_convex_client.dart';
 import 'support/test_deps.dart';
+import 'support/dismiss_sheet.dart';
 
 final int _end = DateTime.now().millisecondsSinceEpoch - 86400000;
 
@@ -237,7 +238,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(_key('recap-delete'));
       await t.pumpAndSettle();
-      await t.tap(find.byKey(const ValueKey<String>('og-sheet-close')));
+      await dismissSheet(t);
       await t.pumpAndSettle();
       expect(find.text('Delete this session?'), findsNothing);
       expect(d.store.sessionById('a1'), isNotNull);

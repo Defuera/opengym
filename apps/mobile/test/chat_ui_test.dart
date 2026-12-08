@@ -8,6 +8,7 @@ import 'package:opengym/widgets/chat_bubble.dart';
 import 'support/chat_fixtures.dart';
 import 'support/fake_convex_client.dart';
 import 'support/test_deps.dart';
+import 'support/dismiss_sheet.dart';
 
 const ValueKey<String> _plus = ValueKey<String>('composer-plus');
 const ValueKey<String> _send = ValueKey<String>('composer-send');
@@ -44,7 +45,7 @@ void main() {
     expect(find.text('Photo library'), findsOneWidget);
     expect(find.text('Camera'), findsNothing);
     expect(find.text('File'), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey<String>('og-sheet-close')));
+    await dismissSheet(t);
     await t.pumpAndSettle();
     expect(find.text('Photo library'), findsNothing);
     await t.tap(find.byKey(const ValueKey<String>('composer-camera')));

@@ -48,18 +48,18 @@ final Finder handle = find.byKey(const ValueKey<String>('og-sheet-handle'));
 void main() {
   for (final MapEntry<String, Opener> e in sheets.entries) {
     group(e.key, () {
-      testWidgets('has a handle and a close button, and the X closes it',
-          (WidgetTester tester) async {
+      testWidgets('has a handle and no close button', (WidgetTester tester) async {
         await open(tester, e.value);
         expect(handle, findsOneWidget);
-        expect(close, findsOneWidget);
-        expect(find.byIcon(Icons.close), findsOneWidget);
-        // The X is at the top right.
-        final Offset topRight = tester.getTopRight(close);
-        expect(topRight.dx, greaterThan(tester.getSize(find.byType(MaterialApp)).width - 40));
-        await tester.tap(close);
-        await tester.pumpAndSettle();
         expect(close, findsNothing);
+        expect(find.byIcon(Icons.close), findsNothing);
+      });
+
+      testWidgets('the system Back closes it', (WidgetTester tester) async {
+        await open(tester, e.value);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(handle, findsNothing);
       });
 
       testWidgets('is not full screen, and a tap outside closes it', (WidgetTester tester) async {
@@ -68,14 +68,14 @@ void main() {
         expect(tester.getTopLeft(handle).dy, greaterThan(screen * 0.09));
         await tester.tapAt(const Offset(20, 20));
         await tester.pumpAndSettle();
-        expect(close, findsNothing);
+        expect(handle, findsNothing);
       });
 
       testWidgets('drags down to close from the handle', (WidgetTester tester) async {
         await open(tester, e.value);
         await tester.fling(handle, const Offset(0, 500), 2000);
         await tester.pumpAndSettle();
-        expect(close, findsNothing);
+        expect(handle, findsNothing);
       });
     });
   }
@@ -99,10 +99,11 @@ void main() {
     await tester.drag(find.text('row 3'), const Offset(0, -2000));
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(find.text('row 59')).dy, lessThan(screen));
-    expect(close, findsOneWidget); // the header stays put
-    await tester.tap(close);
-    await tester.pumpAndSettle();
+    expect(handle, findsOneWidget); // the handle stays put
     expect(close, findsNothing);
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(handle, findsNothing);
   });
 
   testWidgets('the sheet keeps its content above the keyboard', (WidgetTester tester) async {

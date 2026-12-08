@@ -5,6 +5,7 @@ import 'package:opengym/screens/goals_screen.dart';
 
 import 'support/fake_convex_client.dart';
 import 'support/test_deps.dart';
+import 'support/dismiss_sheet.dart';
 
 Future<(FakeConvexClient, AppDeps)> _open(WidgetTester t) async {
   t.view.physicalSize = const Size(400, 1200);
@@ -32,7 +33,7 @@ void main() {
     expect(fake.serverGoals.containsKey('g1'), isTrue);
     await t.tap(del);
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey<String>('og-sheet-close')));
+    await dismissSheet(t);
     await t.pumpAndSettle();
     expect(fake.serverGoals.containsKey('g1'), isTrue);
   });

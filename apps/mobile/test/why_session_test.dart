@@ -8,6 +8,7 @@ import 'package:opengym/theme.dart';
 
 import 'support/fake_convex_client.dart';
 import 'support/test_deps.dart';
+import 'support/dismiss_sheet.dart';
 
 const ValueKey<String> _icon = ValueKey<String>('why-icon');
 const ValueKey<String> _figure = ValueKey<String>('why-figure');
@@ -76,7 +77,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Shoulders are due.'), findsOneWidget);
     expect(find.byKey(_figure), findsNothing);
-    await t.tap(find.byKey(const ValueKey<String>('og-sheet-close')));
+    await dismissSheet(t);
     await t.pumpAndSettle();
     fake.planLoadFails = false;
     fake.planLoadAnswer = <String, int>{'delts': 0, 'chest': 0};

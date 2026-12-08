@@ -11,6 +11,7 @@ import 'package:opengym/widgets/attachment_thumb.dart';
 import 'support/chat_fixtures.dart';
 import 'support/fake_convex_client.dart';
 import 'support/test_deps.dart';
+import 'support/dismiss_sheet.dart';
 
 const ValueKey<String> _mic = ValueKey<String>('composer-mic');
 const ValueKey<String> _send = ValueKey<String>('composer-send');
@@ -124,7 +125,7 @@ void main() {
     unawaited(showAttachSheet(ctx));
     await t.pumpAndSettle();
     expect(find.text('Camera'), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey<String>('og-sheet-close')));
+    await dismissSheet(t);
     await t.pumpAndSettle();
     unawaited(showAttachSheet(ctx, includeCamera: false));
     await t.pumpAndSettle();

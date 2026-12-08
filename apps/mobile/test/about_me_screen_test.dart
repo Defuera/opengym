@@ -11,6 +11,7 @@ import 'package:opengym/widgets/body_figure.dart';
 import 'support/about_fixtures.dart';
 import 'support/fake_convex_client.dart';
 import 'support/test_deps.dart';
+import 'support/dismiss_sheet.dart';
 
 AppDeps? _deps;
 
@@ -150,7 +151,7 @@ void main() {
     expect(notes.items.length, 1);
     await t.tap(find.byKey(const ValueKey<String>('pref-remove-n1')));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey<String>('og-sheet-close')));
+    await dismissSheet(t);
     await t.pumpAndSettle();
     expect(find.text('Delete this note?'), findsNothing);
     expect(notes.items.length, 1);

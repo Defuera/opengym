@@ -22,6 +22,11 @@ abstract class TrackerSource {
   /// throws for a refusal; a plugin error may throw, and the caller catches it.
   Future<bool> writeWorkout(WorkoutWrite workout);
 
+  /// Whether [writeWorkout] with a higher [WorkoutWrite.version] replaces the
+  /// record written before (ADR-053). True on Android (Health Connect client
+  /// record id and version); false on iPhone, whose plugin only adds records.
+  bool get canReplaceWorkout;
+
   /// What the phone has between [from] and [to]. Throws
   /// [TrackerPermissionException] when the phone says reading is not allowed.
   Future<TrackerSnapshot> read({required DateTime from, required DateTime to});
@@ -42,6 +47,7 @@ class WorkoutWrite {
     required this.end,
     this.distanceKm,
     this.sessionId,
+    this.version = 1,
     this.segments = const <WorkoutSegment>[],
     this.notes,
   });
@@ -58,6 +64,10 @@ class WorkoutWrite {
   /// The session id. The channel uses it as the record's client id, so a
   /// retry does not make a second record.
   final String? sessionId;
+
+  /// The client record version (Android). A write with the same session id and
+  /// a higher version replaces the record in Health Connect (ADR-053).
+  final int version;
 
   /// The done sets, in order. Empty when there are none or the kind is not strength.
   final List<WorkoutSegment> segments;
@@ -166,6 +176,7 @@ class FakeTrackerSource implements TrackerSource {
     this.error,
     this.connectWriteResult = true,
     this.writeResult = true,
+    this.canReplace = true,
   });
 
   bool isAvailable;
@@ -179,6 +190,7 @@ class FakeTrackerSource implements TrackerSource {
   bool connectWriteResult;
   bool writeResult;
   int connectWriteCalls = 0;
+  bool canReplace;
 
   /// What [writeWorkout] was given.
   final List<WorkoutWrite> written = <WorkoutWrite>[];
@@ -188,6 +200,9 @@ class FakeTrackerSource implements TrackerSource {
 
   @override
   Future<bool> available() async => isAvailable;
+
+  @override
+  bool get canReplaceWorkout => canReplace;
 
   @override
   Future<bool> connect() async {

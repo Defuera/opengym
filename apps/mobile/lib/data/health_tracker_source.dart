@@ -95,6 +95,9 @@ class HealthTrackerSource implements TrackerSource {
   }
 
   @override
+  bool get canReplaceWorkout => _android;
+
+  @override
   Future<bool> writeWorkout(WorkoutWrite w) async {
     // Android: the app's own channel writes every workout, with the sets of a
     // strength session. The plugin's write is never used there: it is built

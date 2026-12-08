@@ -231,6 +231,44 @@ class FakeConvexClient implements ConvexClient {
     });
   }
 
+  /// The coach drafted new times for a finished session (ADR-053): a card with old -> new rows and Approve / Change something.
+  void sessionTimesDrafted(String threadId, String text, SessionTimesDraft draft) {
+    serverChanged(() {
+      serverMessages.putIfAbsent(threadId, () => <Message>[]).add(Message(
+          id: 'a${++_clock}',
+          threadId: threadId,
+          role: 'assistant',
+          text: text,
+          createdAt: ++_clock,
+          sessionTimesDraft: draft,
+          question: const CoachQuestion(text: 'Are these the right times?', answers: <QuickAnswer>[
+            QuickAnswer(id: 'approve', label: 'Approve'),
+            QuickAnswer(id: 'change', label: 'Change something'),
+          ]),
+          turnId: sentTurn(threadId)));
+      _setThread(threadId, status: 'idle', lastMessage: text);
+    });
+  }
+
+  /// The person approved the session times draft: the same message now holds the applied card.
+  void sessionTimesApplied(String threadId) {
+    serverChanged(() {
+      final List<Message> l = serverMessages[threadId]!;
+      for (int i = 0; i < l.length; i++) {
+        final SessionTimesDraft? d = l[i].sessionTimesDraft;
+        if (d != null && d.open) {
+          l[i] = Message(
+              id: l[i].id,
+              threadId: threadId,
+              role: l[i].role,
+              text: l[i].text,
+              createdAt: l[i].createdAt,
+              sessionTimesDraft: SessionTimesDraft(sessionId: d.sessionId, title: d.title, startedAt: d.startedAt, endedAt: d.endedAt, changes: d.changes, state: 'applied'));
+        }
+      }
+    });
+  }
+
   /// The server's reply to Done: the draft turns applied, a fixed reply holds the entry id.
   void logDone(String threadId, String text, String entryId) {
     serverChanged(() {

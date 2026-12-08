@@ -1,4 +1,5 @@
 import 'exercise_draft.dart';
+import 'session_times_draft.dart';
 import 'json_util.dart';
 import 'log_draft.dart';
 
@@ -250,7 +251,7 @@ class CoachPlan {
   final List<(String, String)> rows;
 
   static CoachPlan? fromJson(Object? v) {
-    if (v is! Map || v['type'] == 'log' || v['type'] == 'exercise') {
+    if (v is! Map || v['type'] == 'log' || v['type'] == 'exercise' || v['type'] == 'session_times') {
       return null;
     }
     final Object? raw = v['exercises'];
@@ -299,6 +300,7 @@ class Message {
     this.turnId,
     this.logDraft,
     this.exerciseDraft,
+    this.sessionTimesDraft,
     this.entryId,
   });
 
@@ -316,6 +318,9 @@ class Message {
 
   /// What the coach drafted for the person's exercise (`proposal.type == "exercise"`, ADR-051).
   final ExerciseDraft? exerciseDraft;
+
+  /// What the coach drafted for the start and end of a finished session (`proposal.type == "session_times"`, ADR-053).
+  final SessionTimesDraft? sessionTimesDraft;
 
   /// Set on the fixed reply to Done: the entry the log wrote.
   final String? entryId;
@@ -375,6 +380,7 @@ class Message {
       proposal: CoachPlan.fromJson(j['proposal']),
       logDraft: LogDraft.fromJson(j['proposal']),
       exerciseDraft: ExerciseDraft.fromJson(j['proposal']),
+      sessionTimesDraft: SessionTimesDraft.fromJson(j['proposal']),
       turnId: strOrNull(j['turnId']),
       entryId: strOrNull(j['entryId']),
     );

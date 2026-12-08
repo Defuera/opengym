@@ -55,6 +55,8 @@ String _what(String name) {
       return 'the whole session';
     case 'draft_exercise':
       return 'the exercise';
+    case 'draft_session_times':
+      return 'the session times';
     default:
       return 'something';
   }

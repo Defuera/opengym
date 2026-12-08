@@ -598,6 +598,7 @@ class CoachStore extends ChangeNotifier {
           return;
         }
         _notifyExerciseApplied(_server, list);
+        _notifySessionTimesApplied(_server, list);
         _server = list;
         loadingMessages = false;
         final Set<String> known = <String>{for (final Message m in list) m.id};
@@ -626,6 +627,25 @@ class CoachStore extends ChangeNotifier {
     for (final Message m in after) {
       final ExerciseDraft? d = m.exerciseDraft;
       final ExerciseDraft? old = was[m.id]?.exerciseDraft;
+      if (d != null && d.applied && old != null && !old.applied) {
+        cb(d);
+      }
+    }
+  }
+
+  /// Called once when a session times draft card turns from open to applied
+  /// while this chat is followed (ADR-053). The server has written the times.
+  void Function(SessionTimesDraft draft)? onSessionTimesApplied;
+
+  void _notifySessionTimesApplied(List<Message> before, List<Message> after) {
+    final void Function(SessionTimesDraft)? cb = onSessionTimesApplied;
+    if (cb == null) {
+      return;
+    }
+    final Map<String, Message> was = <String, Message>{for (final Message m in before) m.id: m};
+    for (final Message m in after) {
+      final SessionTimesDraft? d = m.sessionTimesDraft;
+      final SessionTimesDraft? old = was[m.id]?.sessionTimesDraft;
       if (d != null && d.applied && old != null && !old.applied) {
         cb(d);
       }

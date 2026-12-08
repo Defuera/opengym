@@ -21,7 +21,8 @@ import java.time.ZoneId
 
 // Writes one workout, a strength training session with exercise segments (ADR-036
 // addendum). The `health` plugin cannot write segments. The record carries the
-// session id as its client record id, so a retry replaces, not duplicates.
+// session id as its client record id, so a retry replaces, not duplicates; a
+// changed session is written again with a higher client record version.
 // Needs the permission WRITE_EXERCISE (and WRITE_DISTANCE for a distance),
 // which the "Write my sessions to Health" switch already asks for.
 class HealthSegmentChannel(private val context: Context, messenger: BinaryMessenger) {
@@ -48,8 +49,11 @@ class HealthSegmentChannel(private val context: Context, messenger: BinaryMessen
     private suspend fun write(call: MethodCall) {
         val client = HealthConnectClient.getOrCreate(context)
         val clientId = call.argument<String>("clientRecordId")
+        // A write with the same client record id and a HIGHER client record version
+        // replaces the record in Health Connect (ADR-053); the same version is ignored.
+        val version = (call.argument<Number>("clientRecordVersion") ?: 1).toLong()
         val metadata = if (clientId != null) {
-            Metadata.manualEntry(clientRecordId = clientId, device = Device(Device.TYPE_PHONE))
+            Metadata.manualEntry(clientRecordId = clientId, clientRecordVersion = version, device = Device(Device.TYPE_PHONE))
         } else {
             Metadata.manualEntry(device = Device(Device.TYPE_PHONE))
         }
@@ -89,7 +93,7 @@ class HealthSegmentChannel(private val context: Context, messenger: BinaryMessen
                     endZoneOffset = zone.getOffset(end),
                     distance = Length.meters(metres),
                     metadata = if (clientId != null) {
-                        Metadata.manualEntry(clientRecordId = "$clientId-distance", device = Device(Device.TYPE_PHONE))
+                        Metadata.manualEntry(clientRecordId = "$clientId-distance", clientRecordVersion = version, device = Device(Device.TYPE_PHONE))
                     } else {
                         metadata
                     },

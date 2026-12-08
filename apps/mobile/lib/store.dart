@@ -32,6 +32,10 @@ class AppStore extends ChangeNotifier {
   /// Called with the session id after a finished session was changed locally.
   void Function(String id)? onSessionEdited;
 
+  /// A finished session got another start or end time (the Edit screen, ADR-053).
+  /// Called after [onSessionEdited]; the health writer writes the session again.
+  void Function(String id)? onSessionTimesChanged;
+
   /// Called with the session id after a session was removed locally.
   void Function(String id)? onSessionRemoved;
 
@@ -471,6 +475,7 @@ class AppStore extends ChangeNotifier {
     }
     s.parse = null; // the user's edit is final: the server drops a late reading of the text
     _dropUndo(s.id);
+    final bool timesChanged = sessions[i].startedAt != s.startedAt || sessions[i].endedAt != s.endedAt;
     sessions[i] = s;
     sessions.sort((Session a, Session b) => a.when.compareTo(b.when));
     _commit();
@@ -478,6 +483,27 @@ class AppStore extends ChangeNotifier {
     if (cb != null) {
       cb(s.id);
     }
+    final void Function(String id)? timesCb = onSessionTimesChanged;
+    if (timesChanged && timesCb != null) {
+      timesCb(s.id);
+    }
+  }
+
+  /// The person approved new times for a finished session in the coach chat
+  /// (ADR-053). The server wrote them in the approval, so nothing is queued in
+  /// the outbox (a queued copy could send old data over a later change); this
+  /// only makes the phone's copy the same at once. Returns false when the
+  /// session is unknown or already has these times.
+  bool applySessionTimes(String id, int startedAt, int endedAt) {
+    final Session? s = sessionById(id);
+    if (s == null || (s.startedAt == startedAt && s.endedAt == endedAt)) {
+      return false;
+    }
+    s.startedAt = startedAt;
+    s.endedAt = endedAt;
+    sessions.sort((Session a, Session b) => a.when.compareTo(b.when));
+    _commit();
+    return true;
   }
 
   /// Removes a finished session from the log and tells the outbox.

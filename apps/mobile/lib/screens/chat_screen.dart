@@ -247,8 +247,18 @@ class _ChatScreenState extends State<ChatScreen> {
           items.add(const SizedBox(height: 12));
         }
       }
+      final SessionTimesDraft? stDraft = m.sessionTimesDraft;
+      if (!m.mine && stDraft != null) {
+        // A session times draft (ADR-053): the same card, with old -> new rows for start, end and duration, and the reason.
+        items.add(LogDraftCard(kind: 'Session times', summary: stDraft.title, rows: stDraft.rows, state: stDraft.state, appliedLabel: 'Changed'));
+        items.add(const SizedBox(height: 8));
+        if (stDraft.applied) {
+          items.add(LogEndLine(label: 'Changed', onClose: () => Navigator.of(context).pop()));
+          items.add(const SizedBox(height: 12));
+        }
+      }
       // Under a draft card only the actions that left something out show a line; a plain reply shows one line for each action.
-      final List<CoachAction> shown = <CoachAction>[for (final CoachAction a in m.actions) if ((draft == null && exDraft == null) || a.reason != null) a];
+      final List<CoachAction> shown = <CoachAction>[for (final CoachAction a in m.actions) if ((draft == null && exDraft == null && stDraft == null) || a.reason != null) a];
       if (!m.mine && shown.isNotEmpty) {
         items.add(ActionLines(lines: <String>[for (final CoachAction a in shown) coachActionLine(a)]));
         items.add(const SizedBox(height: 8));
@@ -259,7 +269,7 @@ class _ChatScreenState extends State<ChatScreen> {
         items.add(const SizedBox(height: 8));
       }
       final CoachQuestion? q = m.question;
-      if (!m.mine && q != null && (draft == null || draft.open) && (exDraft == null || exDraft.open)) {
+      if (!m.mine && q != null && (draft == null || draft.open) && (exDraft == null || exDraft.open) && (stDraft == null || stDraft.open)) {
         // The quick answers stay live only on the newest message.
         items.add(QuestionBlock(
           text: q.text,

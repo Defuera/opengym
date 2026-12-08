@@ -62,9 +62,9 @@ double? sessionDistanceKm(Session s) {
 
 /// The workout to write for a finished session, or null when there is nothing
 /// sound to write: no end time, an end not after the start, or a session over
-/// [writeLongest]. A session logged as one text has no real times (start and
+/// [writeLongest]. [version] is the record version of the write (ADR-053). A session logged as one text has no real times (start and
 /// end are the same moment), so it gives null.
-WorkoutWrite? workoutWriteFor(Session s) {
+WorkoutWrite? workoutWriteFor(Session s, {int version = 1}) {
   final int? end = s.endedAt;
   if (end == null || end <= s.startedAt) {
     return null;
@@ -86,6 +86,7 @@ WorkoutWrite? workoutWriteFor(Session s) {
     end: stop,
     distanceKm: sessionDistanceKm(s),
     sessionId: s.id,
+    version: version,
     segments: strength ? segmentsFor(s, start, stop) : const <WorkoutSegment>[],
     notes: notes.isEmpty ? null : notes,
   );

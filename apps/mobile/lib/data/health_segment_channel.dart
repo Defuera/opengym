@@ -23,6 +23,7 @@ class MethodSegmentChannel implements SegmentChannel {
     final double? km = w.distanceKm;
     final bool? ok = await _channel.invokeMethod<bool>('writeSession', <String, Object?>{
       'clientRecordId': w.sessionId,
+      'clientRecordVersion': w.version,
       'kind': w.kind.name,
       'title': w.title,
       'notes': w.notes,

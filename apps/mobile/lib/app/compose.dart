@@ -10,6 +10,7 @@ import '../data/hint_prefs.dart';
 import '../data/tracker_prefs.dart';
 import '../data/tracker_sync.dart';
 import '../data/tracker_writer.dart';
+import 'session_times_wiring.dart';
 import '../data/audio_timer_cues.dart';
 import '../data/local_countdown_signal.dart';
 import '../data/screen_awake.dart';
@@ -122,6 +123,7 @@ Future<AppDeps> compose() async {
   // The person approved a renamed exercise in the chat: the open session takes the new name (ADR-051).
   final ExerciseRename exerciseRename = ExerciseRename(client: client, store: store, art: art);
   coach.onExerciseApplied = (ExerciseDraft d) => unawaited(exerciseRename.onApplied(d));
+  wireSessionTimes(store: store, coach: coach, writer: trackerWriter); // approved session times and the Edit screen reach Health (ADR-053)
   final ProgramStore programs = ProgramStore(client: client);
   final AboutStore about = AboutStore(repo: ConvexAboutRepository(client: client, outbox: outbox));
 

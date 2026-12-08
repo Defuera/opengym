@@ -1,6 +1,30 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// What was last written to the store for one session: the record version
+/// and the start and end it carried (ADR-053). A rewrite after a time change
+/// uses [version] + 1, so Health Connect replaces the old record.
+class WrittenWorkout {
+  const WrittenWorkout({required this.version, required this.startMs, required this.endMs});
+
+  final int version;
+  final int startMs;
+  final int endMs;
+
+  String get encoded => '$version|$startMs|$endMs';
+
+  static WrittenWorkout? decode(String s) {
+    final List<String> p = s.split('|');
+    if (p.length != 3) {
+      return null;
+    }
+    final int? v = int.tryParse(p[0]);
+    final int? a = int.tryParse(p[1]);
+    final int? b = int.tryParse(p[2]);
+    return v == null || a == null || b == null ? null : WrittenWorkout(version: v, startMs: a, endMs: b);
+  }
+}
+
 /// What the person chose about the health store, and what was done, kept on
 /// the phone. Both switches start off.
 class TrackerPrefsState {
@@ -11,6 +35,7 @@ class TrackerPrefsState {
     this.lastDays = 0,
     this.lastWorkouts = 0,
     this.writtenIds = const <String>{},
+    this.writtenWorkouts = const <String, WrittenWorkout>{},
   });
 
   /// Read the health store and send it to the coach.
@@ -27,6 +52,10 @@ class TrackerPrefsState {
   /// Ids of the sessions already written to the store (write once per session).
   final Set<String> writtenIds;
 
+  /// Version and times of the last write, by session id (ADR-053). A written id
+  /// with no entry here was written before versions existed: version 1, times unknown.
+  final Map<String, WrittenWorkout> writtenWorkouts;
+
   TrackerPrefsState copyWith({
     bool? readOn,
     bool? writeOn,
@@ -34,6 +63,7 @@ class TrackerPrefsState {
     int? lastDays,
     int? lastWorkouts,
     Set<String>? writtenIds,
+    Map<String, WrittenWorkout>? writtenWorkouts,
   }) =>
       TrackerPrefsState(
         readOn: readOn ?? this.readOn,
@@ -42,6 +72,7 @@ class TrackerPrefsState {
         lastDays: lastDays ?? this.lastDays,
         lastWorkouts: lastWorkouts ?? this.lastWorkouts,
         writtenIds: writtenIds ?? this.writtenIds,
+        writtenWorkouts: writtenWorkouts ?? this.writtenWorkouts,
       );
 }
 
@@ -57,6 +88,7 @@ class SharedPrefsTrackerPrefs implements TrackerPrefs {
   static const String _days = 'opengym-tracker-last-days';
   static const String _workouts = 'opengym-tracker-last-workouts';
   static const String _written = 'opengym-tracker-written';
+  static const String _versions = 'opengym-tracker-versions';
 
   /// The most ids kept. Past this the oldest are forgotten, and a forgotten
   /// session would be written again by the backfill.
@@ -73,6 +105,11 @@ class SharedPrefsTrackerPrefs implements TrackerPrefs {
       lastDays: p.getInt(_days) ?? 0,
       lastWorkouts: p.getInt(_workouts) ?? 0,
       writtenIds: (p.getStringList(_written) ?? const <String>[]).toSet(),
+      writtenWorkouts: <String, WrittenWorkout>{
+        for (final String line in p.getStringList(_versions) ?? const <String>[])
+          if (line.indexOf('|') > 0)
+            if (WrittenWorkout.decode(line.substring(line.indexOf('|') + 1)) case final WrittenWorkout w) line.substring(0, line.indexOf('|')): w,
+      },
     );
   }
 
@@ -89,6 +126,8 @@ class SharedPrefsTrackerPrefs implements TrackerPrefs {
     await p.setInt(_workouts, s.lastWorkouts);
     final List<String> ids = s.writtenIds.toList();
     await p.setStringList(_written, ids.length > writtenMax ? ids.sublist(ids.length - writtenMax) : ids);
+    final List<String> versions = <String>[for (final MapEntry<String, WrittenWorkout> e in s.writtenWorkouts.entries) '${e.key}|${e.value.encoded}'];
+    await p.setStringList(_versions, versions.length > writtenMax ? versions.sublist(versions.length - writtenMax) : versions);
   }
 }
 

@@ -122,6 +122,16 @@ The coach asks, then drafts the exercise (`draft_exercise`). The draft shows as 
 `LogDraftCard` with old -> new rows (`lib/models/exercise_draft.dart`) and the
 buttons Approve and Change something; approving needs a connection.
 
+Session times (ADR-053): the coach drafts new start and end times for a finished
+session (`draft_session_times`); the card (`lib/models/session_times_draft.dart`)
+reuses `LogDraftCard`. The server writes the times in the approval. The phone sets
+the same times on its copy without an outbox write (`AppStore.applySessionTimes`,
+wired in `lib/app/session_times_wiring.dart`, also for the session Edit screen). A
+written session whose times change is written to Health Connect again with
+`clientRecordVersion` + 1 (`TrackerWriter.onSessionTimesChanged`, the version and
+times per session id are in `tracker_prefs.dart`); the iPhone plugin cannot replace,
+so nothing is written again there.
+
 Import and Export (ADR-052): both open from Settings, not from Home. Export
 (`screens/export_sheet.dart`) builds a CSV, one row per set, from the finished
 sessions on the phone (`lib/csv_export.dart`, pure Dart) and opens the share

@@ -94,8 +94,22 @@ export const exerciseProposal = v.object({
   appliedAt: v.optional(v.number()),
 });
 
+/**
+ * A session times draft of the coach (ADR-053): new start and end for a finished session, held on the assistant message until the person approves.
+ * Times are ms. `before` is what the session had, for the old -> new rows of the card.
+ */
+export const sessionTimesProposal = v.object({
+  type: v.literal("session_times"),
+  sessionId: v.string(),
+  startedAt: v.number(),
+  endedAt: v.number(),
+  why: v.string(),
+  before: v.object({ startedAt: v.number(), endedAt: v.number(), title: v.string() }),
+  appliedAt: v.optional(v.number()),
+});
+
 /** What an assistant message may hold as its proposal. */
-export const storedProposal = v.union(coachProposal, logProposal, exerciseProposal);
+export const storedProposal = v.union(coachProposal, logProposal, exerciseProposal, sessionTimesProposal);
 
 /** A question of the coach, with optional quick answers. A quick answer is sent back as an ordinary message. */
 export const coachQuestion = v.object({

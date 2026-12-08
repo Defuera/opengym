@@ -3,6 +3,7 @@ import { avoidedExercises } from "./rules/limits";
 import { normName } from "./rules/muscles";
 import { DraftLogArgs } from "./logDraft";
 import { DraftExerciseArgs } from "./exerciseDraft";
+import { DraftSessionTimesArgs } from "./sessionTimesDraft";
 import { PlanExerciseSchema, type Limit, type PlanExercise } from "./schema";
 import type { PlannedExercise } from "./openSession";
 
@@ -11,7 +12,7 @@ import type { PlannedExercise } from "./openSession";
  * The model only names an action; server code checks it again against the data and does it (lib/coachToolsDb.ts).
  * Single-exercise tools, update_place and set_session_place are "applied at once and reported". draft_log (the log chat) is a DRAFT until Done: stored on the message,
  * written only when the person presses Done (lib/logDraftDb.ts). rebuild_open_session is a PROPOSAL: it is stored on the
- * message and applied only when the person approves (commands/messages:send with an answer). draft_exercise (ADR-051) is a DRAFT too: what the person's own exercise really is, written only when the person approves it on the card (lib/exerciseDraftDb.ts). propose_program is a PROPOSAL too: it starts a program proposal
+ * message and applied only when the person approves (commands/messages:send with an answer). draft_exercise (ADR-051) is a DRAFT too: what the person's own exercise really is, written only when the person approves it on the card (lib/exerciseDraftDb.ts). draft_session_times (ADR-053) is a DRAFT too: new start and end times of a finished session, written only when the person approves it on the card (lib/sessionTimesDraftDb.ts). propose_program is a PROPOSAL too: it starts a program proposal
  * (the build_program job writes it, ADR-026) that the person agrees to on its card (commands/proposals:accept, plain code). set_session_place changes the place of the open session only (ADR-035, replaces ADR-021's "no tool changes it").
  */
 
@@ -35,6 +36,7 @@ export const CoachActionSchema = z.discriminatedUnion("name", [
   action("remove_open_exercise", z.object({ exerciseId: Id })),
   action("draft_log", DraftLogArgs),
   action("draft_exercise", DraftExerciseArgs),
+  action("draft_session_times", DraftSessionTimesArgs),
   action("propose_program", z.object({ brief: z.string().trim().min(1).max(1000), programId: Id.optional() })),
   action("rebuild_open_session", z.object({ title: z.string().trim().min(1).max(60).optional(), exercises: z.array(PlanExerciseSchema).min(1), focus: z.string().trim().min(1).max(40).optional(), planNote: z.string().max(400).optional() })),
 ]);

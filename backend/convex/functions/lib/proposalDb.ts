@@ -23,7 +23,7 @@ type Reader = QueryCtx | MutationCtx;
 /** Why a stored proposal cannot be applied (a newer proposal in the thread, no open session, another session), or null. */
 export async function staleReason(ctx: Reader, userId: string, message: Doc<"messages">): Promise<string | null> {
   const p = message.proposal;
-  if (!p || p.type === "log" || p.type === "exercise") return "there is no proposal";
+  if (!p || p.type === "log" || p.type === "exercise" || p.type === "session_times") return "there is no proposal";
   const newer = await ctx.db
     .query("messages")
     .withIndex("by_user_and_threadId", (q) => q.eq("userId", userId).eq("threadId", message.threadId).gt("_creationTime", message._creationTime))
@@ -45,7 +45,7 @@ export type ApplyOutcome = { status: "applied" | "already" | "refused"; text: st
  */
 export async function applyProposal(ctx: MutationCtx, userId: string, message: Doc<"messages">): Promise<ApplyOutcome> {
   const p = message.proposal;
-  if (!p || p.type === "log" || p.type === "exercise") return { status: "refused", text: "There is no plan to apply.", reason: "there is no proposal" };
+  if (!p || p.type === "log" || p.type === "exercise" || p.type === "session_times") return { status: "refused", text: "There is no plan to apply.", reason: "there is no proposal" };
   if (p.appliedAt !== undefined) return { status: "already", text: "This plan was applied already. Nothing more changed." };
   const stale = await staleReason(ctx, userId, message);
   const refuse = (reason: string): ApplyOutcome => ({ status: "refused", text: `I could not apply this plan: ${reason}. Nothing was changed. Ask me again if you still want it.`, reason });

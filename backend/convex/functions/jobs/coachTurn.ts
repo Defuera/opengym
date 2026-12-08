@@ -22,6 +22,7 @@ import { readableExercise, toLibrary } from "../lib/exercisesDb";
 import { userRows } from "../lib/userExercisesDb";
 import { exerciseStamp } from "../model/openSession";
 import { notDoneLine } from "../model/coachTools";
+import { SESSION_TIMES_DEFAULT_QUESTION } from "../model/sessionTimesDraft";
 import { EXERCISE_DAYS, EXERCISE_DEFAULT_QUESTION, exerciseInView } from "../model/exerciseDraft";
 import { coachTurnJob } from "../model/ai/jobs/coachTurn";
 import { type AttachedFile, assembleCoachContext } from "../model/coachContext";
@@ -54,6 +55,13 @@ async function openExerciseDraft(ctx: QueryCtx, userId: string, threadId: string
   const { type: _t, appliedAt: _a, before: _b, sameAsName: _n, ...fields } = last;
   void _t, void _a, void _b, void _n;
   return fields;
+}
+
+/** The open session times draft of the thread (ADR-053), as the coach reads it, times in ISO; null when the last proposal is not an open one. */
+async function openSessionTimesDraft(ctx: QueryCtx, userId: string, threadId: string) {
+  const last = (await ctx.db.query("messages").withIndex("by_user_and_threadId", (q) => q.eq("userId", userId).eq("threadId", threadId)).order("desc").filter((q) => q.neq(q.field("proposal"), undefined)).first())?.proposal;
+  if (!last || last.type !== "session_times" || last.appliedAt !== undefined) return null;
+  return { sessionId: last.sessionId, startedAt: new Date(last.startedAt).toISOString(), endedAt: new Date(last.endedAt).toISOString(), why: last.why };
 }
 
 /** The log chat (ADR-032) sees every message and file of its thread, not the last few. Other chats keep the files of a chat reply. */
@@ -106,6 +114,7 @@ export const input = internalQuery({
     const unanswered = await unansweredFileIds(ctx, userId, threadId, trigger); // the files of every message this turn answers (ADR-040)
     const answers = await afterSession(ctx, userId, await liveSessionDocs(ctx, userId, { order: "asc", after: Date.now() - AFTER_SESSION_DAYS * 86_400_000 }), Date.now(), chat.data.timeZone);
     const exDraft = await openExerciseDraft(ctx, userId, threadId);
+    const timesDraft = await openSessionTimesDraft(ctx, userId, threadId);
     const mine = hint.screen === "my_exercise" && hint.userExerciseId ? await exerciseOfTheThread(ctx, userId, hint.userExerciseId) : null;
     const turn = {
       ...screen,
@@ -118,6 +127,7 @@ export const input = internalQuery({
       now: new Date().toISOString(),
       ...(draft ? { currentLogDraft: draft } : {}),
       ...(mine && exDraft ? { currentExerciseDraft: exDraft } : {}),
+      ...(timesDraft ? { currentSessionTimesDraft: timesDraft } : {}),
       ...(categories.length > 0 ? { categoriesInUse: categories } : {}),
       ...(entry ? { entryInView: { entryId: entry.entryId, text: entry.text, at: new Date(entry.at).toISOString(), files: entry.fileIds.length } } : {}),
       ...(programs.length > 0 ? { programsThePersonFollows: programs } : {}),
@@ -187,7 +197,7 @@ export const save = internalMutation({
       }
     }
     // A proposal always carries its two fixed answers; the model's own answers are dropped (ADR-032).
-    const asked = proposal ? (proposal.type === "log" ? logQuestion(questionText) : proposalQuestion(proposal.type === "exercise" ? (questionText ?? EXERCISE_DEFAULT_QUESTION) : questionText)) : question;
+    const asked = proposal ? (proposal.type === "log" ? logQuestion(questionText) : proposalQuestion(proposal.type === "exercise" ? (questionText ?? EXERCISE_DEFAULT_QUESTION) : proposal.type === "session_times" ? (questionText ?? SESSION_TIMES_DEFAULT_QUESTION) : questionText)) : question;
     const messageId = crypto.randomUUID();
     const messageDocId = await ctx.db.insert("messages", { userId, messageId, threadId, role: "assistant", text: said, fileIds: [], sources, turnId, actions: results, ...(asked ? { question: asked } : {}), ...(proposal ? { proposal } : {}), createdAt: now });
     // propose_program: the proposal is started with this message (the program card shows under it); the job build_program writes it (ADR-026).

@@ -11,6 +11,7 @@ import { titleFromMessage } from "../model/threadTitle";
 import { messageContext } from "../lib/messageFields";
 import { applyLogDraft } from "../lib/logDraftDb";
 import { applyExerciseDraft } from "../lib/exerciseDraftDb";
+import { applySessionTimesDraft } from "../lib/sessionTimesDraftDb";
 import { applyProposal } from "../lib/proposalDb";
 import { truncate } from "../model/rules/util";
 
@@ -75,6 +76,14 @@ export const send = mutation({
           const done = await applyExerciseDraft(ctx, userId, asked);
           const exAction = { actionId: "approve", name: "draft_exercise", status: done.status === "refused" ? ("rejected" as const) : ("applied" as const), ...(done.reason ? { reason: done.reason } : {}) };
           await ctx.db.insert("messages", { userId, messageId: crypto.randomUUID(), threadId, role: "assistant", text: done.text, fileIds: [], sources: [], turnId: messageId, actions: [exAction], createdAt: now + 1 });
+          await ctx.db.patch(thread._id, { updatedAt: now + 1, lastMessage: truncate(done.text, 200) });
+          return messageId;
+        }
+        if (asked.proposal.type === "session_times") {
+          // "Approve" on a session times draft (ADR-053): the session's start and end are changed in this transaction, by plain code. Idempotent: the draft is marked applied.
+          const done = await applySessionTimesDraft(ctx, userId, asked);
+          const stAction = { actionId: "approve", name: "draft_session_times", status: done.status === "refused" ? ("rejected" as const) : ("applied" as const), ...(done.reason ? { reason: done.reason } : {}) };
+          await ctx.db.insert("messages", { userId, messageId: crypto.randomUUID(), threadId, role: "assistant", text: done.text, fileIds: [], sources: [], turnId: messageId, actions: [stAction], createdAt: now + 1 });
           await ctx.db.patch(thread._id, { updatedAt: now + 1, lastMessage: truncate(done.text, 200) });
           return messageId;
         }

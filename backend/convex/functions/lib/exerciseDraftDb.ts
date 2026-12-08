@@ -36,7 +36,7 @@ export async function buildExerciseDraft(ctx: MutationCtx, userId: string, a: Dr
 export type ExerciseOutcome = { status: "applied" | "already" | "refused"; text: string; reason?: string };
 
 /** Why a stored exercise draft cannot be applied: a newer draft or proposal came after it in the thread. */
-async function staleReason(ctx: MutationCtx, userId: string, message: Doc<"messages">): Promise<string | null> {
+export async function staleReason(ctx: MutationCtx, userId: string, message: Doc<"messages">): Promise<string | null> {
   const newer = await ctx.db.query("messages").withIndex("by_user_and_threadId", (q) => q.eq("userId", userId).eq("threadId", message.threadId).gt("_creationTime", message._creationTime)).filter((q) => q.neq(q.field("proposal"), undefined)).first();
   return newer ? "a newer draft came after it" : null;
 }

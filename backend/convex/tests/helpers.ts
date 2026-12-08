@@ -52,7 +52,7 @@ export function stubOpenAi(reply: (job: string, input: any) => string) { // esli
   vi.stubEnv("AI_PROVIDER", "openai");
   vi.stubEnv("OPENAI_API_KEY", "test-key");
   vi.stubEnv("OPENAI_MODEL", "test-model");
-  const calls: { job: string; input: any }[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const calls: { job: string; input: any; system: string }[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
   vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
     const body = JSON.parse(init.body as string);
     const system: string = body.messages[0].content;
@@ -65,7 +65,7 @@ export function stubOpenAi(reply: (job: string, input: any) => string) { // esli
     } catch {
       /* retry turn: not data */
     }
-    calls.push({ job, input });
+    calls.push({ job, input, system });
     return new Response(JSON.stringify({ choices: [{ message: { content: reply(job, input) } }] }), { status: 200 });
   });
   return calls;

@@ -49,7 +49,7 @@ export function assembleCoachContext(data: CoachData, files: AttachedFile[], sup
     for (const t of others) sources.push(`${t.title} thread`);
   }
   if (data.sessions.length) {
-    parts.push(`Recent log (oldest first):\n${JSON.stringify(logForPrompt(data.sessions, 10, data.timeZone))}`);
+    parts.push(`Recent log (oldest first; sessionId, startedAt, endedAt and setTimes are the exact times in the person's zone):\n${JSON.stringify(logForPrompt(data.sessions, 10, data.timeZone, true))}`);
     sources.push("gym log");
   }
   const goals = data.goals.filter((g) => g.status === "active");

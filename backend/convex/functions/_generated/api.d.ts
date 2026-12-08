@@ -83,6 +83,7 @@ import type * as lib_programFields from "../lib/programFields.js";
 import type * as lib_programsDb from "../lib/programsDb.js";
 import type * as lib_proposalDb from "../lib/proposalDb.js";
 import type * as lib_sessionChatDb from "../lib/sessionChatDb.js";
+import type * as lib_sessionInViewDb from "../lib/sessionInViewDb.js";
 import type * as lib_sessionTimesDraftDb from "../lib/sessionTimesDraftDb.js";
 import type * as lib_settingsDb from "../lib/settingsDb.js";
 import type * as lib_startFeedback from "../lib/startFeedback.js";
@@ -295,6 +296,7 @@ declare const fullApi: ApiFromModules<{
   "lib/programsDb": typeof lib_programsDb;
   "lib/proposalDb": typeof lib_proposalDb;
   "lib/sessionChatDb": typeof lib_sessionChatDb;
+  "lib/sessionInViewDb": typeof lib_sessionInViewDb;
   "lib/sessionTimesDraftDb": typeof lib_sessionTimesDraftDb;
   "lib/settingsDb": typeof lib_settingsDb;
   "lib/startFeedback": typeof lib_startFeedback;

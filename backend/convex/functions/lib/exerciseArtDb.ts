@@ -3,7 +3,9 @@ import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { EXERCISE_ART_DAILY_MAX, EXERCISE_ART_RETRY_MS } from "./constants";
 import { ART_NAME_MAX, artKey } from "../model/exerciseArt";
-import { ensureUserExercise, linkFromArt } from "./userExercisesDb";
+import { readableExercise } from "./exercisesDb";
+import { followMerge, nameKey } from "../model/userExercises";
+import { ensureUserExercise, linkFromArt, userRows } from "./userExercisesDb";
 
 /**
  * Makes sure art is on its way for these exercise names (already trimmed, 1..80 characters). A name with no row gets a `pending` row and a job.
@@ -23,6 +25,13 @@ export async function requestExerciseArt(ctx: MutationCtx, userId: string, names
     // The person's exercise for this name is made alongside (ADR-048); an art row already linked to a shared exercise gives it the same understanding.
     const mine = await ensureUserExercise(ctx, userId, name);
     if (mine) await linkFromArt(ctx, userId, mine.row, false);
+    // An exercise the person defined himself has a picture drawn from his understanding, keyed by the exercise and its `rev` (ADR-051 addendum 2026-12-08):
+    // no picture is made under the name (a rename must not draw a second picture for the same exercise).
+    const own = mine && mine.row.understanding === "person" && mine.row.exerciseId ? await readableExercise(ctx, userId, mine.row.exerciseId) : null;
+    if (own) {
+      await requestArtForExercise(ctx, userId, own);
+      continue;
+    }
     const row = await ctx.db.query("exerciseArt").withIndex("by_key", (q) => q.eq("key", key)).first();
     if (row && !(row.status === "failed" && row.updatedAt < now - EXERCISE_ART_RETRY_MS)) continue;
     if (budget <= 0) continue;
@@ -82,4 +91,19 @@ export async function artState(ctx: Pick<QueryCtx, "db" | "storage">, ex: Pick<D
     if (r && status === "none") status = r.status;
   }
   return { status, url: null };
+}
+
+/**
+ * The picture state of the exercise a logged name belongs to (any of its names, ADR-048). The name resolves to the person's exercise, and its picture is the one of the
+ * exercise at its current `rev`; an earlier `rev` shows until the new one is ready. Only a name with no exercise of the person (or one with no library exercise) is read
+ * by the name-keyed art row. `key` is the key of the name; a row of the person's exercise adds its other keys as fallback.
+ */
+export async function artStateOfName(ctx: Pick<QueryCtx, "db" | "storage">, userId: string, name: string): Promise<ExerciseArtState> {
+  const key = nameKey(name);
+  if (!key) return { status: "none", url: null };
+  const rows = await userRows(ctx, userId);
+  const holder = rows.find((r) => r.archivedAt === undefined && r.nameKeys.includes(key));
+  const row = holder ? followMerge(new Map(rows.map((r) => [r.userExerciseId, r])), holder.userExerciseId) : null;
+  const ex = row?.exerciseId ? await readableExercise(ctx, userId, row.exerciseId) : null;
+  return artState(ctx, ex, [key, ...(row ? row.nameKeys.filter((k) => k !== key) : [])]);
 }

@@ -101,3 +101,63 @@ describe("rename in the log", () => {
     expect((await openRow())!).toMatchObject({ rev: 2, exercises: [{ name: NEW }] });
   });
 });
+
+describe("the picture and the understanding follow the edited exercise", () => {
+  const MOVE = "Stand, raise both dumbbells to the sides to shoulder height, lower slowly.";
+  const arts = () => t.run((c) => c.db.query("exerciseArt").collect());
+  const artOf = (name: string) => t.query(api.queries.exerciseArt.get, { token: TOKEN, names: [name] }).then((r) => r[0]!);
+  const url = (r: { url: string | null }) => r.url;
+
+  async function approved() {
+    await t.mutation(api.commands.threads.create, { token: TOKEN, threadId: "th1", title: "Exercise" });
+    const id = await ensure(OLD);
+    await t.mutation(api.commands.sessions.save, { token: TOKEN, session: session("past", NOW - 86_400_000, [OLD]) });
+    stubOpenAi((job) => (job === "coach_turn" ? JSON.stringify({ message: "Here.", actions: [{ id: "a1", name: "draft_exercise", arguments: { exerciseId: id, name: NEW, movement: MOVE } }] }) : "{}"));
+    const send = (messageId: string, text: string, answer?: { turnId: string; id: string }) =>
+      t.mutation(api.commands.messages.send, { token: TOKEN, threadId: "th1", messageId, text, context: { screen: "my_exercise", userExerciseId: id }, ...(answer ? { answer } : {}) });
+    await send("m1", "x");
+    await settle(t);
+    await send("m2", "Approve", { turnId: "m1", id: "approve" });
+    const ex = (await t.run((c) => c.db.query("exercises").collect()))[0]!;
+    return { id, ex };
+  }
+  const draw = (key: string, exerciseId: string, rev: number, status: "pending" | "ready") =>
+    t.run(async (c) => {
+      const storageId = status === "ready" ? await c.storage.store(new Blob([key])) : undefined;
+      await c.db.insert("exerciseArt", { key, name: NEW, status, exerciseId, rev, ...(storageId ? { storageId } : {}), createdAt: 1, updatedAt: 1 });
+    });
+
+  it("a logged name, old or new (also in a past session), resolves to the new movement", async () => {
+    const { id, ex } = await approved();
+    expect(ex.movement).toBe(MOVE);
+    for (const name of [OLD, NEW, ` ${NEW.toUpperCase()} `]) {
+      expect(await t.query(api.queries.userExercises.get, { token: TOKEN, name })).toMatchObject({ userExerciseId: id, myName: NEW, exercise: { movement: MOVE } });
+    }
+    expect(await namesOf("past")).toEqual([NEW]);
+  });
+
+  it("the card finds the picture of the current rev under the new name, and the previous rev while the new one is drawn", async () => {
+    const { ex } = await approved();
+    expect(await artOf(NEW)).toMatchObject({ status: "pending", url: null }); // the picture of rev 1 is being drawn
+    await t.run(async (c) => { const a = (await c.db.query("exerciseArt").collect())[0]!; await c.db.patch(a._id, { status: "ready", storageId: await c.storage.store(new Blob(["rev1"])) }); });
+    const r1 = url(await artOf(NEW));
+    expect(r1).toBeTruthy();
+    expect(url(await artOf(OLD))).toBe(r1); // the old name is the same exercise
+    // The movement changes: rev 2 is drawn. The picture of rev 1 shows until it is ready.
+    await t.run(async (c) => { const e = (await c.db.query("exercises").collect())[0]!; await c.db.patch(e._id, { rev: 2 }); });
+    await draw(`@${ex.exerciseId}@2`, ex.exerciseId, 2, "pending");
+    expect(await artOf(NEW)).toMatchObject({ status: "pending", url: r1 });
+    const rev2 = (await arts()).find((a) => a.rev === 2)!;
+    await t.run(async (c) => c.db.patch(rev2._id, { status: "ready", storageId: await c.storage.store(new Blob(["rev2"])) }));
+    const r2 = url(await artOf(NEW));
+    expect(r2).toBeTruthy();
+    expect(r2).not.toBe(r1);
+  });
+
+  it("asking for the picture of the renamed exercise makes no name-keyed picture", async () => {
+    const { ex } = await approved();
+    await t.mutation(api.commands.exerciseArt.request, { token: TOKEN, names: [NEW] });
+    await t.mutation(api.commands.exerciseArt.request, { token: TOKEN, names: [OLD] });
+    expect((await arts()).map((a) => a.key)).toEqual([`@${ex.exerciseId}@1`]);
+  });
+});

@@ -597,6 +597,7 @@ class CoachStore extends ChangeNotifier {
         if (currentId != id) {
           return;
         }
+        _notifyExerciseApplied(_server, list);
         _server = list;
         loadingMessages = false;
         final Set<String> known = <String>{for (final Message m in list) m.id};
@@ -609,6 +610,26 @@ class CoachStore extends ChangeNotifier {
         notifyListeners();
       },
     );
+  }
+
+  /// Called once when an exercise draft card turns from open to applied while
+  /// this chat is followed (ADR-051): the person approved it, on this phone or
+  /// elsewhere. A card that is already applied when first read is not reported.
+  void Function(ExerciseDraft draft)? onExerciseApplied;
+
+  void _notifyExerciseApplied(List<Message> before, List<Message> after) {
+    final void Function(ExerciseDraft)? cb = onExerciseApplied;
+    if (cb == null) {
+      return;
+    }
+    final Map<String, Message> was = <String, Message>{for (final Message m in before) m.id: m};
+    for (final Message m in after) {
+      final ExerciseDraft? d = m.exerciseDraft;
+      final ExerciseDraft? old = was[m.id]?.exerciseDraft;
+      if (d != null && d.applied && old != null && !old.applied) {
+        cb(d);
+      }
+    }
   }
 
   void _subscribeProposals(String threadId) {

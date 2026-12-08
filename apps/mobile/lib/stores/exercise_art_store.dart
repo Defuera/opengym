@@ -84,7 +84,23 @@ class ExerciseArtStore extends ChangeNotifier {
   }
 
   /// The URL of the ready picture of [name], else null.
-  String? urlFor(String name) => _urls[exerciseArtKey(name)];
+  String? urlFor(String name) {
+    final String k = exerciseArtKey(name);
+    return _urls[k] ?? _kept[k];
+  }
+
+  /// Pictures kept for a renamed exercise until its own picture is ready.
+  final Map<String, String> _kept = <String, String>{};
+
+  /// The exercise [from] is now called [to] (ADR-051). The picture of the old
+  /// name keeps showing under the new name until the new name has its own.
+  void inherit(String from, String to) {
+    final String? u = _urls[exerciseArtKey(from)];
+    if (u != null) {
+      _kept[exerciseArtKey(to)] = u;
+      notifyListeners();
+    }
+  }
 
   /// The image at [url] (a picture of a library exercise, from `queries/userExercises`).
   ImageProvider imageForUrl(String url) => _imageFor(url);

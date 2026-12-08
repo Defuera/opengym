@@ -600,6 +600,63 @@ class AppStore extends ChangeNotifier {
     _commit();
   }
 
+  /// The person renamed one of their exercises (ADR-051 addendum, 2026-12-08).
+  /// Every exercise whose name key is in [oldKeys] takes [newName], in the OPEN
+  /// session and in EVERY finished session of the log: the person edited the
+  /// exercise, it is not another exercise. Only the name changes.
+  ///
+  /// The server renames its own copies in the same approval, so nothing is
+  /// queued in the outbox here ([onSessionEdited] is not called): a queued write
+  /// of each old session would send what the server already holds, and could
+  /// undo a later change. The open session is saved and sent like any edit.
+  /// Returns the distinct pairs (old name, new name) that were changed.
+  List<(String, String)> renameExercises(Set<String> oldKeys, String newName) {
+    final String name = newName.trim();
+    if (name.isEmpty) {
+      return <(String, String)>[];
+    }
+    final String newKey = exerciseArtKey(name);
+    final Set<(String, String)> done = <(String, String)>{};
+    bool openChanged = false;
+    bool logChanged = false;
+    for (final Session s in <Session>[if (active != null) active!, ...sessions]) {
+      for (final Exercise e in s.exercises) {
+        final String k = exerciseArtKey(e.name);
+        if (k != newKey && oldKeys.contains(k)) {
+          done.add((e.name, name));
+          e.name = name;
+          if (identical(s, active)) {
+            openChanged = true;
+          } else {
+            logChanged = true;
+          }
+        }
+      }
+    }
+    for (final Session s in <Session>[if (active != null) active!, ...sessions]) {
+      final List<SkippedExercise>? sk = s.skipped;
+      if (sk == null || !sk.any((SkippedExercise x) => x.name != name && oldKeys.contains(exerciseArtKey(x.name)))) {
+        continue;
+      }
+      s.skipped = <SkippedExercise>[
+        for (final SkippedExercise x in sk)
+          if (x.name != name && exerciseArtKey(x.name) != newKey && oldKeys.contains(exerciseArtKey(x.name)))
+            SkippedExercise(name: name, measure: x.measure, planned: x.planned)
+          else
+            x,
+      ];
+      if (identical(s, active)) {
+        openChanged = true;
+      } else {
+        logChanged = true;
+      }
+    }
+    if (openChanged || logChanged) {
+      _commit(); // the open session goes to the server only when its own JSON changed
+    }
+    return done.toList();
+  }
+
   /// Sets what the person wrote about the open exercise (ADR-029). An empty text removes it.
   /// [fileIds] are the photos of the comment (ADR-043), uploaded already; with no text they still make a comment.
   void setComment(String? text, [List<String> fileIds = const <String>[]]) {

@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import { internalMutation, internalQuery } from "../_generated/server";
+import { renameSessionsBatch } from "../lib/exerciseRenameDb";
 import { readableExercise, toLibrary } from "../lib/exercisesDb";
 import { ensureUserExercise, linkFromArt, saveMatch } from "../lib/userExercisesDb";
 import sources from "../model/data/exerciseSources.json";
@@ -98,4 +99,10 @@ export const defineInput = internalQuery({
     }
     return { input: { words, myName: row.myName, current: current ? { name: current.name, movement: current.movement } : null, candidates }, library, files };
   },
+});
+
+/** The next batch of a rename in the log (`lib/exerciseRenameDb:renameInLog` schedules it). Idempotent: an entry that has the new name is not a match. */
+export const renameInLog = internalMutation({
+  args: { userId: v.string(), keys: v.array(v.string()), newName: v.string(), after: v.string() },
+  handler: async (ctx, { userId, keys, newName, after }): Promise<number> => renameSessionsBatch(ctx, userId, new Set(keys), newName, after),
 });

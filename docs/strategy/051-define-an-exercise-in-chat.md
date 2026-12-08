@@ -46,3 +46,34 @@ Where each part lives (Verified, read in source on 2026-12-07): `backend/convex/
 - Not run: the app, a deploy, a real coach call. How well the coach asks the right question is Inferred and is what the bet measures.
 - The coach may draft a `sameAs` of a catalogue exercise. A catalogue exercise has an empty movement until someone writes one (ADR-048), so a `sameAs` card shows the name only.
 - Open: the draft card does not show the new picture before approval.
+
+## Addendum 2026-12-08: a changed name reaches the open session and the whole log
+
+The owner's words, first: "After I changed the exercise, my session did not get updated." Then, on what should happen: "When I'm changing exercise, I want this exercise to change, and all my previous history needs to be changed. Because I'm editing exercise, I'm not replacing one exercise with another one in the session."
+
+**Measured** (live data, read only, 2026-12-08 08:59, as given to the operator; not re-read for this addendum): the open session held "Rear delts dumbell side raises" (3 planned sets, none done). He approved a draft in the exercise chat that named it "Standing Dumbbell Lateral Raise". The row `ux:1fd0ae54541f771f` then had that `myName`, `nameKeys` of both names and `understanding: "person"`. The open session on the phone, its card, its tab and its picture, and the server `openSession` row, still had the old name.
+
+**Cause** (Verified by reading source on 2026-12-08; the app was not run): approve (`applyExerciseDraft`) and `userExercises:rename` wrote only the `userExercises` row. The sessions, finished and open, hold the exercise name as plain text (ADR-028). Nothing linked the two, and no app code reacted to an applied draft.
+
+**Why this is allowed (ADR-002):** the AI does not write facts. Here the person approves his own edit of his own exercise. The edit renames the exercise; it does not replace one exercise by another. Only the `name` field changes. Sets, done flags, notes, comments, planned sets and times stay. This supersedes my first reading that finished sessions keep the name that was logged.
+
+**Fix, server** (`lib/exerciseRenameDb.ts`, called from `renameRow`, so the approved draft and the plain rename both use it):
+- Which entries: those whose name key (`nameKey`, the same as `nameKeys`) is one of the exercise's keys before the change, except the new key. Older names count, so an exercise renamed twice is found under every name it had. A name that only partly matches is not changed. A rename back works. A second approval changes nothing (the draft is `applied`; and a repeated rename finds no match).
+- Touched: the `sessions` rows of this person (finished, imported and marked-for-deletion ones; `exercises[].name` and `skipped[].name`), and the `openSession` row (`rev` + 1, `updatedBy: "coach"`, as the other server edits of it). Then `markFactsChanged`, so the read models rebuild.
+- Not touched: coach messages, reviews, AI call logs, goals, limits, programs, notes, and workouts already written to Health Connect (they keep their old notes).
+- Batching: the open session and the first 40 sessions change in the approving mutation. A full batch schedules `jobs/userExercises:renameInLog` for the next 40, after the last `sessionId` seen. Why: one mutation has write limits, and a session holds many sets; the owner has about 170 sessions, so 4 to 5 batches. The batches are idempotent, so a repeat is safe. Until the last batch has run, the log shows both names for a short time.
+
+**Fix, app:**
+- Trigger: the chat message with the draft card turns from open to applied (`CoachStore.onExerciseApplied`). Why this one: the approval is made in that chat, so the chat is followed at that moment, also with the session screen underneath. The list of my exercises is followed only while that screen or the exercise sheet is open, so it is not reliable. A card that is already applied when first read is ignored (an old approval is not replayed).
+- `ExerciseRename` and `AppStore.renameExercises` rename the open session and all finished sessions on the phone by the same key rule. The "Name" row of the card gives the old name; any other name of the open session that the server resolves to this exercise counts too.
+- Open session: the server renames its copy, and the app renames its own copy at once. Decision: both. The phone wins when it holds an unsent change (ADR-028), so a server-only rename could be written back with the old name by a tick made at that moment; the app's own rename goes out with the new name and the normal `rev`, and a set ticked meanwhile is never overwritten. When the phone has no unsent change it takes the server's copy, which is the same.
+- Finished sessions: the live subscription (`watchRecentSessions`, window 200) already brings the server's renamed copies into the log (`mergeRemote` replaces a session whose facts differ). The app also renames its local copies at once, because sessions beyond the window are never refreshed. It queues no outbox write for them (`onSessionEdited` is not called): the server has renamed already, and a queued write of an old session would send a copy that could undo a later change.
+- Picture: the session card looks up its picture by the name key (`ExerciseArtStore.urlFor` and `queries/exerciseArt:get` by `artKey(name)`), not by exercise id. The `@exerciseId@rev` art key is read only by `queries/userExercises`. After the rename the card asks for art under the new name; the server resolves that name to the same exercise (`ensureUserExercise` reads `nameKeys`) and makes a name-keyed picture. Until it is ready, the old picture shows (`ExerciseArtStore.inherit`).
+
+Tests: `backend/convex/tests/exerciseRenameLog.test.ts`, `apps/mobile/test/exercise_rename_test.dart`.
+
+Open points:
+- (Inferred) A phone that is offline with an unsent change of that exercise's old name while another device approves will send the old name back; this is the "phone wins" rule of ADR-028.
+- (Inferred) An outbox write already queued for an old session before the approval would put the old name back for that session.
+- The session picture is a new name-keyed picture (one more image). Reading the `@exerciseId@rev` picture in `queries/exerciseArt:get` would avoid it; that needs a decision.
+- Goals and limits that name the exercise as text keep the old name.

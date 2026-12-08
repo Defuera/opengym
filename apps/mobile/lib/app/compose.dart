@@ -33,7 +33,9 @@ import '../stores/entries_store.dart';
 import '../stores/goals_store.dart';
 import '../stores/hint_store.dart';
 import '../stores/import_store.dart';
+import '../models.dart';
 import '../stores/exercise_art_store.dart';
+import '../stores/exercise_rename.dart';
 import '../stores/exercise_store.dart';
 import '../stores/places_store.dart';
 import '../stores/plan_store.dart';
@@ -117,6 +119,9 @@ Future<AppDeps> compose() async {
   final AiModelStore aiModel = AiModelStore(client: client);
   final PlacesStore places = PlacesStore(client: client);
   final ExerciseArtStore art = ExerciseArtStore(client: client, isConnected: () => connection.connected);
+  // The person approved a renamed exercise in the chat: the open session takes the new name (ADR-051).
+  final ExerciseRename exerciseRename = ExerciseRename(client: client, store: store, art: art);
+  coach.onExerciseApplied = (ExerciseDraft d) => unawaited(exerciseRename.onApplied(d));
   final ProgramStore programs = ProgramStore(client: client);
   final AboutStore about = AboutStore(repo: ConvexAboutRepository(client: client, outbox: outbox));
 

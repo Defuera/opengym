@@ -212,6 +212,25 @@ class FakeConvexClient implements ConvexClient {
     });
   }
 
+  /// The person approved the exercise draft: the same message now holds the applied card.
+  void exerciseApplied(String threadId) {
+    serverChanged(() {
+      final List<Message> l = serverMessages[threadId]!;
+      for (int i = 0; i < l.length; i++) {
+        final ExerciseDraft? d = l[i].exerciseDraft;
+        if (d != null && d.open) {
+          l[i] = Message(
+              id: l[i].id,
+              threadId: threadId,
+              role: l[i].role,
+              text: l[i].text,
+              createdAt: l[i].createdAt,
+              exerciseDraft: ExerciseDraft(title: d.title, changes: d.changes, state: 'applied'));
+        }
+      }
+    });
+  }
+
   /// The server's reply to Done: the draft turns applied, a fixed reply holds the entry id.
   void logDone(String threadId, String text, String entryId) {
     serverChanged(() {

@@ -2,6 +2,7 @@ import { ConvexError } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { requestArtForExercise } from "./exerciseArtDb";
+import { renameInLog } from "./exerciseRenameDb";
 import { editPrivate, exerciseForPick, makePrivate, readableExercise } from "./exercisesDb";
 import { cleanName, pointAt, sharedByAnother, userRows } from "./userExercisesDb";
 import { ART_NAME_MAX } from "../model/exerciseArt";
@@ -18,12 +19,14 @@ export async function nameProblem(ctx: MutationCtx, userId: string, row: Doc<"us
   return holder && holder._id !== row._id && !viaMerge ? "myName: another exercise of yours already has this name; merge them instead" : null;
 }
 
-/** Sets what the person calls the exercise (the new name becomes a key; old keys stay). Call `nameProblem` first. */
+/** Sets what the person calls the exercise (the new name becomes a key; old keys stay). Every logged exercise of an old name takes the new name (`renameInLog`). Call `nameProblem` first. */
 export async function renameRow(ctx: MutationCtx, userId: string, row: Doc<"userExercises">, myName: string): Promise<void> {
   const name = cleanName(myName)!;
   const key = nameKey(name);
   const holder = (await userRows(ctx, userId)).find((r) => r.archivedAt === undefined && r.nameKeys.includes(key));
   await ctx.db.patch(row._id, { myName: name, nameKeys: holder ? row.nameKeys : [...row.nameKeys, key], updatedAt: Date.now() });
+  // The exercise changes everywhere it was logged, not only in the list (ADR-051 addendum 2026-12-08).
+  await renameInLog(ctx, userId, row.nameKeys.filter((k) => k !== key), name);
 }
 
 /**

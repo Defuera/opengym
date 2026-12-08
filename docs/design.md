@@ -53,6 +53,11 @@ Source: the handover notes (DECISIONS.md, section "Product and UI").
 - Dashed borders are not used for anything you can tap. A dashed outline reads as "not clickable".
 - Owner, 2026-12-07: "I don't like buttons with dashed lines, it looks like something not clickable, let's come up with an alternative design for secondary buttons." He chose "White, solid edge".
 
+## Bottom sheets
+
+- No close button on a bottom sheet. A sheet closes by swipe down, a tap outside it, or the system Back. The drag handle stays visible on every sheet: it is the hint for the swipe (ADR-049).
+- Owner, 2026-12-08: "given that it is a bottom sheet, what is the point of cross?"
+
 ## Interaction defaults
 
 - Weight step is 2.5 kg. Reps step is 1. (Assumed, not confirmed by the owner.)

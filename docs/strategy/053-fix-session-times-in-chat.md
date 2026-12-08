@@ -63,3 +63,12 @@ Cost: approving needs a connection, like every draft card.
 - Verified by tests: `backend/convex/tests/sessionTimes.test.ts` (schema, the checks, the coach input carries `sessionId`, times and `setTimes`, the card rows, rejections, approve once and idempotent, refusal when the times changed meanwhile), `apps/mobile/test/session_times_test.dart` (the card, the approval sets the phone's copy and queues no save, the rewrite at version 2 with the same record id, no rewrite for unchanged times, switch off writes nothing, never-written session is written at version 1, iPhone writes nothing).
 - Not built: a dialog at Finish when the last set is long ago. The owner chose the chat way.
 - Open: a record written by the plugin before 2026-12-03 has no client record id, so a rewrite adds a second record (Inferred from ADR-036, Addendum 2026-12-03). An outbox save of the session that is still queued on the phone when the approval runs could send the old times again (Inferred; the server refuses nothing here, the session Edit screen is the normal source of such a queue). The first write of the 899-minute session is not explained by the code: `workoutWriteFor` returns null above 12 hours (`tracker_write_mapping.dart`), so the 15-hour record he saw cannot come from the current code (Verified by reading; the cause is not known).
+
+## Addendum 2026-12-08: Edit with the coach
+
+The owner, in his words: "How can I edit this long session? I'm going to the session screen and I press menu and I see edit and delete. Maybe we should edit with coach there."
+
+- The menu of the session recap screen has "Edit with the coach" as its first choice (before Edit and Delete). It opens a new chat with the context `screen: "session"` and `openSessionId` set to that finished session. No new field: the open session is never a live row in `sessions`, so an open session id adds nothing. The composer is empty, with the hint "What should change?".
+- The server adds `sessionInView` to the coach input: the session with its times and the time of each set (`logForPrompt` with times), plus the note. Nothing is added when the session is not his or is gone.
+- The coach uses the existing draft actions. Today that is `draft_session_times`. No action edits sets yet.
+

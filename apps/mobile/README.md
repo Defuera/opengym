@@ -122,6 +122,8 @@ The coach asks, then drafts the exercise (`draft_exercise`). The draft shows as 
 `LogDraftCard` with old -> new rows (`lib/models/exercise_draft.dart`) and the
 buttons Approve and Change something; approving needs a connection.
 
+Edit with the coach (ADR-053): the recap menu opens a new chat with the context `session` and the session id (`lib/screens/session_edit_chat.dart`); the server adds `sessionInView`.
+
 Session times (ADR-053): the coach drafts new start and end times for a finished
 session (`draft_session_times`); the card (`lib/models/session_times_draft.dart`)
 reuses `LogDraftCard`. The server writes the times in the approval. The phone sets

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
-import 'og_button.dart';
 import 'item_state.dart';
+import 'needs_input_badge.dart';
+import 'og_button.dart';
 
 /// One-line carousel chip: name, count such as "1 / 6", and a discard cross.
 /// Reordering is done by long-press drag in [ExerciseCarousel].
@@ -12,6 +13,7 @@ class ExerciseCard extends StatelessWidget {
     required this.name,
     required this.progressLabel,
     this.state = ItemState.idle,
+    this.needsInput = false,
     this.onTap,
     this.onDiscard,
     this.width = 220,
@@ -20,6 +22,9 @@ class ExerciseCard extends StatelessWidget {
   final String name;
   final String progressLabel;
   final ItemState state;
+
+  /// The coach has no description of it: an orange "!" shows after the name.
+  final bool needsInput;
   final VoidCallback? onTap;
   final VoidCallback? onDiscard;
   final double width;
@@ -53,10 +58,10 @@ class ExerciseCard extends StatelessWidget {
                   child: Row(
                     children: <Widget>[
                       Flexible(
-                        child: Text(
-                          name,
+                        child: NameWithBadge(
+                          name: name,
                           maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          show: needsInput,
                           style: OG.body(size: 15, weight: FontWeight.w700, color: fg),
                         ),
                       ),

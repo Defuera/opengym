@@ -6,6 +6,7 @@ import '../planner.dart';
 import '../store.dart';
 import '../stores/countdown_store.dart';
 import '../stores/exercise_art_store.dart';
+import '../stores/exercise_store.dart';
 import '../stores/hint_store.dart';
 import '../theme.dart';
 import '../widgets/choice_sheet.dart';
@@ -26,13 +27,24 @@ import 'exercise_sheet.dart';
 
 /// Maps the active session's exercises onto the carousel.
 class ExerciseStrip extends StatelessWidget {
-  const ExerciseStrip({super.key, required this.store, required this.onAdd});
+  const ExerciseStrip({super.key, required this.store, required this.onAdd, this.exercises});
 
   final AppStore store;
+
+  /// The person's exercises: a card shows the orange "!" for one the coach cannot describe. Null: no badge.
+  final ExerciseStore? exercises;
   final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) {
+    final ExerciseStore? ex = exercises;
+    if (ex == null) {
+      return _strip(context);
+    }
+    return ListenableBuilder(listenable: ex, builder: (BuildContext c, Widget? w) => _strip(c));
+  }
+
+  Widget _strip(BuildContext context) {
     final List<Exercise> list = store.active?.exercises ?? <Exercise>[];
     final List<Widget> cards = <Widget>[];
     for (int i = 0; i < list.length; i++) {
@@ -43,6 +55,7 @@ class ExerciseStrip extends StatelessWidget {
         key: ValueKey<String>(e.id),
         name: e.name,
         progressLabel: '$done / ${e.sets.length}',
+        needsInput: exercises?.needsInput(e.name) ?? false,
         state: i == store.curEx ? ItemState.current : (fin ? ItemState.finished : ItemState.idle),
         onTap: () => store.pickExercise(i),
         onDiscard: () async {
@@ -168,7 +181,7 @@ class _SessionPanelState extends State<SessionPanel> {
     }
     final ImageProvider? image = art?.imageFor(ex.name);
     return ListenableBuilder(
-      listenable: Listenable.merge(<Listenable>[store.countdown, if (deps?.hints != null) deps!.hints!]),
+      listenable: Listenable.merge(<Listenable>[store.countdown, if (deps?.hints != null) deps!.hints!, if (deps != null) deps!.exercises]),
       builder: (BuildContext c, Widget? w) => _panel(c, ex, image),
     );
   }
@@ -184,6 +197,7 @@ class _SessionPanelState extends State<SessionPanel> {
     }
     return ExercisePanel(
       name: ex.name,
+      needsInput: d?.exercises.needsInput(ex.name) ?? false,
       hint: _hint(ex),
       trailing: image == null ? null : _ArtThumb(name: ex.name, image: image, deps: d),
       children: <Widget>[

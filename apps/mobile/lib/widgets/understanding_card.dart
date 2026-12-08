@@ -1,78 +1,71 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
-import 'og_button.dart';
+import 'underline_link.dart';
 
-/// What the coach understands an exercise to be, and what the person can do
-/// about it. [libraryName] null means the coach has no exercise for it yet.
-///
-/// While the coach only guessed ([confirmed] false) the person taps "Right" or
-/// "This is not what I do". Once the person decided, a quiet line says so and
-/// "Change" opens the same correction.
+/// What the coach understands an exercise to be: the movement text and the
+/// muscles and equipment as soft pills, in the card look (white, 2 px ink
+/// border, hard shadow). With [guess] true the coach only guessed: a small
+/// "The coach's guess" label shows on top and "Yes, that's right" at the
+/// bottom right calls [onRight].
 class UnderstandingCard extends StatelessWidget {
   const UnderstandingCard({
     super.key,
-    required this.libraryName,
     required this.movement,
-    required this.confirmed,
-    required this.onRight,
-    required this.onCorrect,
-    this.busy = false,
+    this.muscles = const <String>[],
+    this.equipment,
+    this.guess = false,
+    this.onRight,
   });
 
-  final String? libraryName;
   final String movement;
-  final bool confirmed;
-  final VoidCallback onRight;
-  final VoidCallback onCorrect;
+  final List<String> muscles;
+  final String? equipment;
+  final bool guess;
 
-  /// A change is being saved: the buttons are off.
-  final bool busy;
+  /// Null: the link is off (a change is being saved).
+  final VoidCallback? onRight;
 
   @override
   Widget build(BuildContext context) {
-    final String? name = libraryName;
-    final bool described = name != null && movement.isNotEmpty;
+    final List<String> chips = <String>[
+      for (final String m in muscles)
+        if (m.trim().isNotEmpty) m.trim(),
+      if ((equipment ?? '').trim().isNotEmpty) equipment!.trim(),
+    ];
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: ogBox(radius: 16, offset: 3),
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(16, 16, 16, guess ? 4 : 16),
+      decoration: ogBox(radius: 16, offset: 4),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          if (name != null)
-            Text.rich(
-              TextSpan(children: <InlineSpan>[
-                TextSpan(text: 'The coach understands this as: ', style: OG.muted(size: 15)),
-                TextSpan(text: name, style: OG.body(size: 17, weight: FontWeight.w800)),
-              ]),
-              key: const ValueKey<String>('understanding-name'),
-            ),
-          if (described) ...<Widget>[
-            const SizedBox(height: 6),
-            Text(movement, key: const ValueKey<String>('understanding-movement'), style: OG.body(size: 16)),
-          ] else ...<Widget>[
-            if (name != null) const SizedBox(height: 6),
-            Text('The coach has no description of this exercise yet.',
-                key: const ValueKey<String>('understanding-none'), style: OG.muted(size: 16)),
+          if (guess) ...<Widget>[
+            Text("The coach's guess",
+                key: const ValueKey<String>('understanding-guess-label'),
+                style: OG.muted(size: 13, weight: FontWeight.w700).copyWith(height: 16 / 13)),
+            const SizedBox(height: 12),
           ],
-          const SizedBox(height: 14),
-          if (confirmed) ...<Widget>[
-            Text('You confirmed this.', key: const ValueKey<String>('understanding-confirmed'), style: OG.muted(size: 14)),
-            _link('Change', 'understanding-change'),
-          ] else ...<Widget>[
-            if (name != null) ...<Widget>[
-              OgButton(
+          Text(movement,
+              key: const ValueKey<String>('understanding-movement'),
+              style: OG.body(size: 16).copyWith(height: 1.5)),
+          if (chips.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 12),
+            Wrap(
+              key: const ValueKey<String>('understanding-chips'),
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[for (final String c in chips) _pill(c)],
+            ),
+          ],
+          if (guess) ...<Widget>[
+            const SizedBox(height: 0),
+            Align(
+              alignment: Alignment.centerRight,
+              child: KeyedSubtree(
                 key: const ValueKey<String>('understanding-right'),
-                variant: OgVariant.accent,
-                onPressed: busy ? null : onRight,
-                child: const Text('Right'),
+                child: UnderlineLink(label: "Yes, that's right", onTap: onRight),
               ),
-              const SizedBox(height: 10),
-            ],
-            OgButton(
-              key: const ValueKey<String>('understanding-not'),
-              onPressed: busy ? null : onCorrect,
-              child: Text(name == null ? 'Describe it' : 'This is not what I do'),
             ),
           ],
         ],
@@ -80,13 +73,9 @@ class UnderstandingCard extends StatelessWidget {
     );
   }
 
-  Widget _link(String label, String key) => GestureDetector(
-        key: ValueKey<String>(key),
-        behavior: HitTestBehavior.opaque,
-        onTap: busy ? null : onCorrect,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Text('$label ›', style: OG.body(size: 16, weight: FontWeight.w700).copyWith(color: OG.accent)),
-        ),
+  Widget _pill(String text) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        decoration: BoxDecoration(color: OG.soft, borderRadius: BorderRadius.circular(999)),
+        child: Text(text, style: OG.body(size: 13, weight: FontWeight.w600)),
       );
 }

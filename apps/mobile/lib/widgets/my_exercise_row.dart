@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'needs_input_badge.dart';
 import 'og_button.dart';
 
 /// One row of "My exercises": a picture, the person's name, the library name
@@ -16,6 +17,7 @@ class MyExerciseRow extends StatelessWidget {
     required this.onTap,
     this.libraryName,
     this.notChecked = false,
+    this.needsInput = false,
     this.sameAs,
     this.onMerge,
   });
@@ -25,6 +27,9 @@ class MyExerciseRow extends StatelessWidget {
   final String? libraryName;
   final String stats;
   final bool notChecked;
+
+  /// The coach has no description yet: an orange "!" shows after the name.
+  final bool needsInput;
   final VoidCallback onTap;
   final String? sameAs;
   final VoidCallback? onMerge;
@@ -49,7 +54,7 @@ class MyExerciseRow extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: OG.body(size: 17, weight: FontWeight.w800)),
+                        NameWithBadge(name: name, maxLines: 2, show: needsInput, style: OG.body(size: 17, weight: FontWeight.w800)),
                         if (libraryName != null)
                           Text(libraryName!, maxLines: 1, overflow: TextOverflow.ellipsis, style: OG.muted(size: 14)),
                         Text(stats, style: OG.muted(size: 14)),

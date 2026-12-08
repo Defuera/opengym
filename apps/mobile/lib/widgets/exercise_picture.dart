@@ -3,48 +3,37 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'exercise_anim.dart';
 
-/// The big picture of an exercise in its sheet: the two poses that fade into
-/// each other. With no picture yet a quiet box says so. While a new picture is
-/// drawn ([drawing]) the old one stays, with a small note under it.
-class ExercisePicture extends StatefulWidget {
+/// The big picture of an exercise in its sheet: a box as wide as the content,
+/// 224 px high, with the two poses that fade into each other. With no picture
+/// yet the box says so. While a new picture is drawn ([drawing]) the old one
+/// stays, with a small note under it.
+class ExercisePicture extends StatelessWidget {
   const ExercisePicture({super.key, required this.image, this.drawing = false});
 
   final ImageProvider? image;
   final bool drawing;
 
-  @override
-  State<ExercisePicture> createState() => _ExercisePictureState();
-}
+  static const double height = 224;
 
-class _ExercisePictureState extends State<ExercisePicture> {
-  /// A tap makes the picture big, another tap makes it small again.
-  bool _big = false;
+  /// The picture height inside the 2 px border, so the pose keeps its 3:4 shape.
+  static const double _inner = height - 2 * OG.borderWidth;
 
   @override
   Widget build(BuildContext context) {
-    final ImageProvider? img = widget.image;
-    final bool drawing = widget.drawing;
+    final ImageProvider? img = image;
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        GestureDetector(
-          key: const ValueKey<String>('exercise-picture-toggle'),
-          behavior: HitTestBehavior.opaque,
-          onTap: img == null ? null : () => setState(() => _big = !_big),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: _big ? 320 : 200),
-            child: img == null
-              ? AspectRatio(
-                  aspectRatio: 3 / 4,
-                  child: Container(
-                    key: const ValueKey<String>('exercise-picture-none'),
-                    decoration: ogBox(color: OG.soft, radius: 12, shadow: false),
-                    alignment: Alignment.center,
-                    child: const Icon(Icons.fitness_center, size: 40, color: OG.mute),
-                  ),
-                )
-              : ExerciseAnim(key: const ValueKey<String>('exercise-picture'), image: img),
-          ),
+        Container(
+          key: img == null ? const ValueKey<String>('exercise-picture-none') : const ValueKey<String>('exercise-picture-box'),
+          height: height,
+          alignment: Alignment.center,
+          clipBehavior: Clip.antiAlias,
+          decoration: ogBox(color: const Color(0xFFFBFAF7), radius: 16, shadow: false),
+          child: img == null
+              ? Text('No picture yet', style: OG.muted(size: 15))
+              : ExerciseAnim(key: const ValueKey<String>('exercise-picture'), image: img, size: _inner * 3 / 4, framed: false),
         ),
         if (drawing) ...<Widget>[
           const SizedBox(height: 8),

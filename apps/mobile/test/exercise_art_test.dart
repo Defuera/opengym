@@ -111,7 +111,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 400));
       await settleImage(t);
       // A tap on the picture opens the exercise sheet (ADR-048), which shows the picture large.
-      expect(find.text('Exercise'), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('exercise-label')), findsOneWidget);
       expect(fake.calls, contains('ensureExercise:Leg Press'));
       await t.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const ValueKey<String>('exercise-detail')), findsOneWidget);

@@ -83,3 +83,26 @@ Open points:
 - (Inferred) An outbox write already queued for an old session before the approval would put the old name back for that session.
 - The load per muscle ignores the muscles of the person's exercise (see above).
 - Goals and limits that name the exercise as text keep the old name.
+
+## Addendum 2026-12-08: the Exercise sheet is redesigned
+
+**Review.** The owner reviewed the Exercise sheet on 2026-12-08, with mockups, and approved the result. His words, in order: "So this screen is no good." / "Instead of a huge edit with the coach button, can we have like a link, just like a small text? And I think the last screen, I don't think we need it. It should be always the same. ... edit with the coach should just open ... a chat, like a regular chat in the context of editing this exercise" / "the edit with coach ... a little bit like acidic ... soften the color" / "the coach needs your input is also a little bit too much ... like a notification icon. It is small, noticeable" / "I don't really understand what's the purpose of my note here" (he agreed to remove it) / "icons are below the line, not like a suffix" / "given that it is a bottom sheet, what is the point of cross?" / "I am also not sure about alignment and paddings." / "for the coach's guess ... let's not do kind of the completely separate window. Just highlight the description, and then put ... Yes, that's right." / "let's put yes, that's right on the right, and let's always have this card style on the left one as well." / "Let's keep orange and instead of edit with coach we need a primary action button with proper name, cause here we need not an edit, but a proper create" / "good".
+
+**What changed because of Astra's review of the design** (the findings, as I record them):
+- The confirm on a guess asks about the description, not the name. So the link "Yes, that's right" sits inside the card, under the description. It calls the same confirm command as the old "Right".
+- Tap areas are 48 px. The "!" badge and the text links have a 48 px tap area, although they look small.
+- The "!" matters most in places that show only a name (the My exercises list and the session card), so it shows there too, not only on the sheet.
+
+**Layout (Verified in source and in widget tests on 2026-12-08; not run on a device).** One layout for every exercise, left-aligned on one 20 px edge: drag handle, a small label "EXERCISE", the picture (full width, 224 px high, 2 px ink border, 16 radius), the name. Then by state:
+- Confirmed (`understanding: "person"`): a card with the movement text and the muscles and equipment as soft pills, and the link "Edit with the coach ›" under it.
+- Guess (`understanding: "ai"` with a movement text): the same card with the label "The coach's guess" and "Yes, that's right" at the bottom right; then the same link.
+- Needs input (no movement text; `MyExercise.needsInput`, the one place that decides): a small orange "!" after the last word of the name (in lists and on the session card too), the line "The coach needs your input to describe this exercise." and a blue button "Describe it to the coach". The badge and the button open the exercise chat, as the link does.
+- "Archive this exercise" stays at the bottom, with its confirm sheet.
+- Removed from the sheet: the note field (the data and the backend stay), the Name field and Rename button, the "Doing a different exercise" paragraph, the Right and "This is not what I do" buttons, and the close button. No bottom sheet has a close button now (see `docs/design.md`).
+
+**Bet.**
+- Metric: the owner's complaints about the Exercise sheet.
+- Before: 1 (2026-12-08, "So this screen is no good.").
+- Expected: 0.
+- Read date: 2026-12-21.
+- Status of the read: not done. The verdict is written on or after the read date.

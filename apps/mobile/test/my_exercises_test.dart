@@ -13,6 +13,7 @@ import 'support/about_fixtures.dart';
 import 'support/exercise_fixtures.dart';
 import 'support/exercise_host.dart';
 import 'support/fake_convex_client.dart';
+import 'support/dismiss_sheet.dart';
 
 ValueKey<String> _k(String s) => ValueKey<String>(s);
 
@@ -122,9 +123,19 @@ void main() {
       await _open(t, items: _list());
       await _tap(t, find.byKey(_k('my-exercise-ux:leg press')));
       await t.pump(const Duration(milliseconds: 300));
-      expect(find.text('Exercise'), findsOneWidget);
+      expect(find.byKey(_k('exercise-label')), findsOneWidget);
       expect(find.byKey(_k('exercise-detail')), findsOneWidget);
       expect(plain(t, _k('exercise-my-name')), 'Leg press');
+    });
+  });
+
+  group('needs input', () {
+    testWidgets('the orange badge shows after the name of an exercise the coach cannot describe, and only there', (WidgetTester t) async {
+      await _open(t, items: _list());
+      Finder badge(String id) => find.descendant(of: find.byKey(_k('my-exercise-$id')), matching: find.byKey(_k('needs-input-mark')));
+      expect(badge('ux:abs'), findsOneWidget);
+      expect(badge('ux:flat abs'), findsNothing);
+      expect(badge('ux:leg press'), findsNothing);
     });
   });
 
@@ -205,7 +216,7 @@ void main() {
       expect(find.text('Also logged as: Abs'), findsOneWidget);
       await _tap(t, find.byKey(_k('separate-ux:abs')));
       expect(fake.calls, contains('unmergeExercise:ux:abs'));
-      await t.tap(find.byKey(_k('og-sheet-close')));
+      await dismissSheet(t);
       await _go(t);
       await _go(t);
       expect(find.byKey(_k('my-exercise-ux:abs')), findsOneWidget);

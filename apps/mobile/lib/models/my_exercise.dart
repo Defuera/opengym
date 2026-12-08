@@ -101,6 +101,10 @@ class MyExercise {
   /// The coach has a movement text for it.
   bool get hasDescription => (exercise?.movement ?? '').isNotEmpty;
 
+  /// The coach has no movement text for it: it needs the person's input.
+  /// The one place that decides this (sheet, list and session read it here).
+  bool get needsInput => !hasDescription;
+
   /// The library name when it differs from the person's name, else null.
   String? get otherName {
     final String? n = exercise?.name;

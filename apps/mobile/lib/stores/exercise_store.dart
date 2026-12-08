@@ -64,6 +64,20 @@ class ExerciseStore extends ChangeNotifier {
   Stream<MyExercise?> watchOne({String? id, String? name}) =>
       _client.watchMyExercise(userExerciseId: id, name: name);
 
+  /// True when the person's exercise called [name] is known and the coach has
+  /// no description for it. Unknown names are false (nothing to ask yet).
+  bool needsInput(String name) {
+    final String key = _key(name);
+    for (final MyExercise e in items) {
+      if (!e.archived && e.mergedInto == null && _key(e.myName) == key) {
+        return e.needsInput;
+      }
+    }
+    return false;
+  }
+
+  static String _key(String n) => n.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
   /// Tells the server about a new exercise name. Never waits and never throws.
   /// Offline or failed: the name is kept and sent by [retryPending].
   void ensure(String name) {

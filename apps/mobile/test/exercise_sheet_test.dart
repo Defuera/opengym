@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opengym/app/deps.dart';
 import 'package:opengym/models.dart';
 import 'package:opengym/screens/chat_screen.dart';
+import 'package:opengym/widgets/understanding_card.dart';
 
 import 'support/exercise_fixtures.dart';
 import 'support/exercise_host.dart';
@@ -24,11 +25,6 @@ Future<(FakeConvexClient, AppDeps)> _open(WidgetTester t, MyExercise item, {bool
   return (fake, d);
 }
 
-Future<void> _type(WidgetTester t, Finder f, String text) async {
-  await t.enterText(f, text);
-  await t.pump();
-}
-
 Future<void> _tapKey(WidgetTester t, String key) async {
   final Finder f = find.byKey(_k(key));
   await t.ensureVisible(f);
@@ -38,120 +34,94 @@ Future<void> _tapKey(WidgetTester t, String key) async {
 }
 
 void main() {
-  group('what the coach understands', () {
-    testWidgets('a guess shows the library name, the movement, and two buttons', (WidgetTester t) async {
-      await _open(t, flatAbs());
-      expect(plain(t, _k('exercise-my-name')), 'Flat abs');
-      expect(plain(t, _k('understanding-name')), 'The coach understands this as: Ab Wheel Rollout');
-      expect(find.text(abWheel.movement), findsOneWidget);
-      expect(find.byKey(_k('understanding-right')), findsOneWidget);
-      expect(find.text('This is not what I do'), findsOneWidget);
-      expect(find.byKey(_k('understanding-confirmed')), findsNothing);
+  group('the three states', () {
+    testWidgets('confirmed: label, picture, name, a card with the text and chips, an edit link, no badge', (WidgetTester t) async {
+      await _open(t, flatAbs(understanding: 'person'));
+      expect(plain(t, _k('exercise-label')), 'EXERCISE');
       expect(find.byKey(_k('exercise-picture')), findsOneWidget);
+      expect(plain(t, _k('exercise-my-name')), 'Flat abs');
+      expect(find.text(abWheel.movement), findsOneWidget);
+      for (final String m in abWheel.muscles) {
+        expect(find.text(m), findsOneWidget);
+      }
+      expect(find.byKey(_k('understanding-chips')), findsOneWidget);
+      expect(find.byKey(_k('understanding-guess-label')), findsNothing);
+      expect(find.byKey(_k('understanding-right')), findsNothing);
+      expect(find.text('Edit with the coach \u203a'), findsOneWidget);
+      expect(find.byKey(_k('needs-input-badge')), findsNothing);
+      expect(find.byKey(_k('describe-button')), findsNothing);
     });
 
-    testWidgets('Right confirms, then a quiet line and a Change link show', (WidgetTester t) async {
+    testWidgets('guess: a label in the card, "Yes, that\'s right" at the right, the edit link, no badge', (WidgetTester t) async {
+      await _open(t, flatAbs());
+      expect(find.text("The coach's guess"), findsOneWidget);
+      expect(find.text("Yes, that's right"), findsOneWidget);
+      expect(find.text(abWheel.movement), findsOneWidget);
+      expect(find.text('Edit with the coach \u203a'), findsOneWidget);
+      expect(find.byKey(_k('needs-input-badge')), findsNothing);
+      final Rect card = t.getRect(find.byType(UnderstandingCard));
+      final Rect yes = t.getRect(find.byKey(_k('understanding-right')));
+      expect(card.contains(yes.center), isTrue);
+      expect(yes.right, greaterThan(card.center.dx + card.width / 4)); // on the right
+    });
+
+    testWidgets('needs input: no card, the line, the orange badge after the name, the main button', (WidgetTester t) async {
+      await _open(t, flatAbs(exercise: null));
+      expect(find.byType(UnderstandingCard), findsNothing);
+      expect(find.text('The coach needs your input to describe this exercise.'), findsOneWidget);
+      expect(find.byKey(_k('needs-input-badge')), findsOneWidget);
+      expect(t.getSize(find.byKey(_k('needs-input-badge'))), const Size(48, 48));
+      expect(find.text('Describe it to the coach'), findsOneWidget);
+      expect(find.text('Edit with the coach \u203a'), findsNothing);
+      final Rect name = t.getRect(find.byKey(_k('exercise-my-name')));
+      final Rect badge = t.getRect(find.byKey(_k('needs-input-badge')));
+      expect(badge.center.dx, greaterThan(name.left)); // on the name line
+      expect((badge.center.dy - name.center.dy).abs(), lessThan(24));
+    });
+
+    testWidgets('an exercise with an empty movement needs input too', (WidgetTester t) async {
+      await _open(t, flatAbs(exercise: const LibraryExercise(exerciseId: 'cat:x', name: 'Ab Wheel Rollout')));
+      expect(find.byKey(_k('describe-button')), findsOneWidget);
+      expect(find.byKey(_k('needs-input-badge')), findsOneWidget);
+    });
+
+    testWidgets('a long name keeps its last word and the badge together', (WidgetTester t) async {
+      await _open(t, const MyExercise(userExerciseId: 'ux:flat abs', myName: 'Biceps curl with a long name lateral'));
+      final Rect badge = t.getRect(find.byKey(_k('needs-input-badge')));
+      final Rect name = t.getRect(find.byKey(_k('exercise-my-name')));
+      expect(badge.right, lessThanOrEqualTo(name.right + 0.5));
+    });
+
+    testWidgets('the sheet has no close button, no note, no name field, no old paragraph', (WidgetTester t) async {
+      await _open(t, flatAbs(note: 'on a mat'));
+      expect(find.byKey(_k('og-sheet-close')), findsNothing);
+      expect(find.byIcon(Icons.close), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('My note'), findsNothing);
+      expect(find.text('on a mat'), findsNothing);
+      expect(find.byKey(_k('rename-save')), findsNothing);
+      expect(find.byKey(_k('wrong-use-line')), findsNothing);
+      expect(find.text('This is not what I do'), findsNothing);
+      expect(find.byKey(_k('og-sheet-handle')), findsOneWidget);
+    });
+  });
+
+  group('actions', () {
+    testWidgets("\"Yes, that's right\" confirms once, then the guess label is gone", (WidgetTester t) async {
       final (FakeConvexClient fake, AppDeps _) = await _open(t, flatAbs());
       await _tapKey(t, 'understanding-right');
-      expect(fake.calls, contains('confirmExercise:ux:flat abs'));
-      expect(find.text('You confirmed this.'), findsOneWidget);
-      expect(find.byKey(_k('understanding-change')), findsOneWidget);
-      expect(find.byKey(_k('understanding-right')), findsNothing);
+      expect(fake.calls.where((String c) => c.startsWith('confirmExercise')), <String>['confirmExercise:ux:flat abs']);
+      expect(find.text("The coach's guess"), findsNothing);
+      expect(find.text("Yes, that's right"), findsNothing);
+      expect(find.text('Edit with the coach \u203a'), findsOneWidget);
     });
 
-    testWidgets('a confirmed exercise has no buttons, only the line and Change', (WidgetTester t) async {
-      await _open(t, flatAbs(understanding: 'person'));
-      expect(find.text('You confirmed this.'), findsOneWidget);
-      expect(find.text('Change ›'), findsOneWidget);
-      expect(find.byKey(_k('understanding-right')), findsNothing);
-      expect(find.byKey(_k('understanding-not')), findsNothing);
-    });
-
-    testWidgets('no exercise: the plain "no description" line and a way to describe it', (WidgetTester t) async {
-      await _open(t, flatAbs(exercise: null));
-      expect(find.text('The coach has no description of this exercise yet.'), findsOneWidget);
-      expect(find.byKey(_k('understanding-name')), findsNothing);
-      expect(find.byKey(_k('understanding-right')), findsNothing);
-      expect(find.text('Describe it'), findsOneWidget);
-    });
-
-    testWidgets('an exercise with an empty movement says the same', (WidgetTester t) async {
-      await _open(t, flatAbs(exercise: const LibraryExercise(exerciseId: 'cat:x', name: 'Ab Wheel Rollout')));
-      expect(find.text('The coach has no description of this exercise yet.'), findsOneWidget);
-      expect(plain(t, _k('understanding-name')), contains('Ab Wheel Rollout'));
-    });
-
-    testWidgets('the wrong-use line is there', (WidgetTester t) async {
-      await _open(t, flatAbs());
-      expect(
-        plain(t, _k('wrong-use-line')),
-        'Doing a different exercise from now on? Swap it in the session instead. This screen corrects what this exercise has always been.',
-      );
-    });
-
-    testWidgets('a failed confirm says so and changes nothing', (WidgetTester t) async {
+    testWidgets('a failed confirm says so and keeps the guess', (WidgetTester t) async {
       final (FakeConvexClient fake, AppDeps _) = await _open(t, flatAbs());
       fake.online = false;
       await _tapKey(t, 'understanding-right');
       expect(find.byKey(_k('detail-error')), findsOneWidget);
       expect(find.byKey(_k('understanding-right')), findsOneWidget);
-    });
-  });
-
-  group('picture', () {
-    testWidgets('a tap makes it big, another makes it small', (WidgetTester t) async {
-      await _open(t, flatAbs());
-      final double small = t.getSize(find.byKey(_k('exercise-picture'))).width;
-      await _tapKey(t, 'exercise-picture-toggle');
-      await t.pump(const Duration(milliseconds: 300));
-      final double big = t.getSize(find.byKey(_k('exercise-picture'))).width;
-      expect(big, greaterThan(small));
-      expect(big, lessThanOrEqualTo(320));
-    });
-
-    testWidgets('a new picture is being drawn: the old one stays with a small note', (WidgetTester t) async {
-      await _open(t, flatAbs(art: const MyExerciseArt(status: 'pending', url: 'https://x.test/old.png')));
-      expect(find.byKey(_k('exercise-picture')), findsOneWidget);
-      expect(find.text('Drawing a new picture'), findsOneWidget);
-    });
-
-    testWidgets('no picture yet: a quiet box, no note', (WidgetTester t) async {
-      await _open(t, flatAbs(art: const MyExerciseArt()));
-      expect(find.byKey(_k('exercise-picture-none')), findsOneWidget);
-      expect(find.text('Drawing a new picture'), findsNothing);
-    });
-  });
-
-  group('note and name', () {
-    testWidgets('my note: save appears when the words change, and sends them', (WidgetTester t) async {
-      final (FakeConvexClient fake, AppDeps _) = await _open(t, flatAbs(note: 'on a mat'));
-      expect(find.text('on a mat'), findsOneWidget);
-      expect(find.byKey(_k('note-save')), findsNothing);
-      await _type(t, find.descendant(of: find.byKey(_k('note-field')), matching: find.byType(TextField)), 'on a mat, feet hooked');
-      await _tapKey(t, 'note-save');
-      expect(fake.calls, contains('setExerciseNote:ux:flat abs:on a mat, feet hooked'));
-      expect(find.byKey(_k('note-save')), findsNothing);
-    });
-
-    testWidgets('clearing the note sends an empty note', (WidgetTester t) async {
-      final (FakeConvexClient fake, AppDeps _) = await _open(t, flatAbs(note: 'on a mat'));
-      await _type(t, find.descendant(of: find.byKey(_k('note-field')), matching: find.byType(TextField)), '');
-      await _tapKey(t, 'note-save');
-      expect(fake.calls, contains('setExerciseNote:ux:flat abs:'));
-    });
-
-    testWidgets('rename: off until the name changes, says that history stays, sends the name', (WidgetTester t) async {
-      final (FakeConvexClient fake, AppDeps _) = await _open(t, flatAbs());
-      expect(find.text('Only your name for it changes. Your history stays.'), findsOneWidget);
-      await t.ensureVisible(find.byKey(_k('rename-save')));
-      await t.pump();
-      await t.tap(find.byKey(_k('rename-save')));
-      await _go(t);
-      expect(fake.calls.where((String c) => c.startsWith('renameExercise')), isEmpty);
-      await _type(t, find.descendant(of: find.byKey(_k('rename-field')), matching: find.byType(TextField)), 'Core on the floor');
-      await _tapKey(t, 'rename-save');
-      expect(fake.calls, contains('renameExercise:ux:flat abs:Core on the floor'));
-      expect(plain(t, _k('exercise-my-name')), 'Core on the floor');
     });
 
     testWidgets('a merged exercise is listed, and Separate undoes the merge', (WidgetTester t) async {
@@ -170,6 +140,28 @@ void main() {
       await _tapKey(t, 'separate-ux:abs');
       expect(fake.calls, contains('unmergeExercise:ux:abs'));
       expect(find.text('Also logged as: Abs'), findsNothing);
+    });
+  });
+
+  group('picture', () {
+    testWidgets('full content width, 224 high', (WidgetTester t) async {
+      await _open(t, flatAbs());
+      final Size box = t.getSize(find.byKey(_k('exercise-picture-box')));
+      expect(box.height, 224);
+      expect(box.width, 390 - 40);
+    });
+
+    testWidgets('a new picture is being drawn: the old one stays with a small note', (WidgetTester t) async {
+      await _open(t, flatAbs(art: const MyExerciseArt(status: 'pending', url: 'https://x.test/old.png')));
+      expect(find.byKey(_k('exercise-picture')), findsOneWidget);
+      expect(find.text('Drawing a new picture'), findsOneWidget);
+    });
+
+    testWidgets('no picture yet: the box says so, no note', (WidgetTester t) async {
+      await _open(t, flatAbs(art: const MyExerciseArt()));
+      expect(find.byKey(_k('exercise-picture-none')), findsOneWidget);
+      expect(find.text('No picture yet'), findsOneWidget);
+      expect(find.text('Drawing a new picture'), findsNothing);
     });
   });
 
@@ -204,7 +196,7 @@ void main() {
       expect(fake.calls, contains('ensureExercise:Flat abs'));
       await _go(t);
       expect(find.byKey(_k('exercise-detail')), findsOneWidget);
-      expect(find.text('The coach has no description of this exercise yet.'), findsOneWidget);
+      expect(find.text('The coach needs your input to describe this exercise.'), findsOneWidget);
     });
 
     testWidgets('offline with nothing loaded: a plain line', (WidgetTester t) async {
@@ -216,10 +208,10 @@ void main() {
     });
   });
 
-  group('"This is not what I do"', () {
+  group('the exercise chat', () {
     testWidgets('opens the one chat about this exercise: pinned, a new thread, an empty composer with the hint', (WidgetTester t) async {
       final (FakeConvexClient fake, AppDeps d) = await _open(t, flatAbs());
-      await _tapKey(t, 'understanding-not');
+      await _tapKey(t, 'edit-with-coach');
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await _go(t);
       expect(find.byType(ChatScreen), findsOneWidget);
@@ -233,9 +225,21 @@ void main() {
       expect(fake.calls.where((String c) => c.startsWith('defineExercise')), isEmpty);
     });
 
+    testWidgets('"Describe it to the coach" and the badge open the same chat', (WidgetTester t) async {
+      for (final String key in <String>['describe-button', 'needs-input-badge']) {
+        final (FakeConvexClient _, AppDeps d) = await _open(t, flatAbs(exercise: null));
+        await _tapKey(t, key);
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await _go(t);
+        expect(find.byType(ChatScreen), findsOneWidget, reason: key);
+        expect(d.coach.chatContext?.userExerciseId, 'ux:flat abs');
+        await t.pumpWidget(const SizedBox.shrink());
+      }
+    });
+
     testWidgets('his first message carries the exercise context', (WidgetTester t) async {
       final (FakeConvexClient fake, AppDeps _) = await _open(t, flatAbs());
-      await _tapKey(t, 'understanding-not');
+      await _tapKey(t, 'edit-with-coach');
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await _go(t);
       await t.enterText(find.byType(TextField).last, 'I do it on the flat floor');
@@ -248,7 +252,7 @@ void main() {
 
     testWidgets('a draft_exercise card shows old -> new, Approve is sent once, the applied state shows Changed', (WidgetTester t) async {
       final (FakeConvexClient fake, AppDeps _) = await _open(t, flatAbs());
-      await _tapKey(t, 'understanding-not');
+      await _tapKey(t, 'edit-with-coach');
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await _go(t);
       await t.enterText(find.byType(TextField).last, 'knees bent, curl up');

@@ -7,9 +7,9 @@ import '../stores/exercise_store.dart';
 import '../theme.dart';
 import '../widgets/choice_sheet.dart';
 import '../widgets/exercise_picture.dart';
-import '../widgets/labeled_field.dart';
+import '../widgets/needs_input_badge.dart';
 import '../widgets/og_button.dart';
-import '../widgets/sheet_link.dart';
+import '../widgets/underline_link.dart';
 import '../widgets/understanding_card.dart';
 
 /// The picture of [item] in its sheet: the picture at the current revision,
@@ -22,9 +22,12 @@ ImageProvider? exerciseImage(AppDeps deps, MyExercise item) {
   return deps.art.imageFor(item.myName);
 }
 
-/// The exercise sheet, first step (ADR-048): picture, what the coach
-/// understands, the person's note, rename. [onCorrect] opens the coach chat about
-/// the exercise (ADR-051). [onClose] closes the sheet.
+/// The exercise sheet (ADR-048, ADR-051): the same layout for every exercise,
+/// on one 20 px edge. A small label, the picture, the name, then by state:
+/// the confirmed or guessed description in a card, or (the coach has no
+/// description) a line and the "Describe it to the coach" button.
+/// [onCorrect] opens the exercise chat; the badge, the button and the
+/// "Edit with the coach" link all call it. [onClose] closes the sheet.
 class ExerciseDetail extends StatefulWidget {
   const ExerciseDetail({super.key, required this.deps, required this.item, required this.onCorrect, required this.onClose});
 
@@ -38,29 +41,8 @@ class ExerciseDetail extends StatefulWidget {
 }
 
 class _ExerciseDetailState extends State<ExerciseDetail> {
-  late final TextEditingController _note = TextEditingController(text: widget.item.myNote ?? '');
-  late final TextEditingController _name = TextEditingController(text: widget.item.myName);
   String? _error;
   bool _busy = false;
-
-  @override
-  void didUpdateWidget(ExerciseDetail old) {
-    super.didUpdateWidget(old);
-    // A field the person did not touch follows the server.
-    if (_note.text == (old.item.myNote ?? '')) {
-      _note.text = widget.item.myNote ?? '';
-    }
-    if (_name.text == old.item.myName) {
-      _name.text = widget.item.myName;
-    }
-  }
-
-  @override
-  void dispose() {
-    _note.dispose();
-    _name.dispose();
-    super.dispose();
-  }
 
   ExerciseStore get _store => widget.deps.exercises;
 
@@ -102,37 +84,64 @@ class _ExerciseDetailState extends State<ExerciseDetail> {
   @override
   Widget build(BuildContext context) {
     final MyExercise e = widget.item;
-    final bool noteChanged = _note.text.trim() != (e.myNote ?? '').trim();
-    final bool nameChanged = _name.text.trim().isNotEmpty && _name.text.trim() != e.myName;
+    final bool needs = e.needsInput;
+    final LibraryExercise? lib = e.exercise;
+    // The badge button is 48 px high, so its name line is 16 px higher than
+    // the plain line. The spacing around the name gives those 16 px back.
     return SingleChildScrollView(
       key: const ValueKey<String>('exercise-detail'),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Center(child: ExercisePicture(image: exerciseImage(widget.deps, e), drawing: e.art.drawing)),
-          const SizedBox(height: 14),
-          Text(e.myName, key: const ValueKey<String>('exercise-my-name'), textAlign: TextAlign.center, style: OG.display(26)),
-          const SizedBox(height: 14),
-          UnderstandingCard(
-            libraryName: e.exercise?.name,
-            movement: e.exercise?.movement ?? '',
-            confirmed: e.checkedByPerson,
-            busy: _busy,
-            onRight: () => _run(() => _store.confirm(e)),
-            onCorrect: widget.onCorrect,
+          const SizedBox(height: 4),
+          Text(
+            'EXERCISE',
+            key: const ValueKey<String>('exercise-label'),
+            style: OG.body(size: 13, weight: FontWeight.w700, color: OG.mute).copyWith(letterSpacing: 0.8, height: 16 / 13),
           ),
+          const SizedBox(height: 12),
+          ExercisePicture(image: exerciseImage(widget.deps, e), drawing: e.art.drawing),
+          SizedBox(height: needs ? 12 : 20),
+          NameWithBadge(
+            textKey: const ValueKey<String>('exercise-my-name'),
+            name: e.myName,
+            style: OG.display(26).copyWith(height: 32 / 26),
+            show: needs,
+            onTap: needs ? widget.onCorrect : null,
+          ),
+          if (needs) ...<Widget>[
+            Text(
+              'The coach needs your input to describe this exercise.',
+              key: const ValueKey<String>('understanding-none'),
+              style: OG.muted(size: 16).copyWith(height: 1.5),
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: OgButton(
+                key: const ValueKey<String>('describe-button'),
+                variant: OgVariant.accent,
+                onPressed: widget.onCorrect,
+                child: const Text('Describe it to the coach'),
+              ),
+            ),
+          ] else ...<Widget>[
+            const SizedBox(height: 8),
+            UnderstandingCard(
+              movement: lib!.movement,
+              muscles: lib.muscles,
+              equipment: lib.equipment,
+              guess: !e.checkedByPerson,
+              onRight: _busy ? null : () => _run(() => _store.confirm(e)),
+            ),
+            const SizedBox(height: 12),
+            UnderlineLink(key: const ValueKey<String>('edit-with-coach'), label: 'Edit with the coach \u203a', onTap: widget.onCorrect),
+          ],
           if (_error != null) ...<Widget>[
             const SizedBox(height: 10),
             Text(_error!, key: const ValueKey<String>('detail-error'), style: OG.body(size: 15, weight: FontWeight.w600)),
           ],
-          const SizedBox(height: 10),
-          Text(
-            'Doing a different exercise from now on? Swap it in the session instead. '
-            'This screen corrects what this exercise has always been.',
-            key: const ValueKey<String>('wrong-use-line'),
-            style: OG.muted(size: 14),
-          ),
-          const SizedBox(height: 18),
+          if (e.merged.isNotEmpty) const SizedBox(height: 12),
           for (final ExerciseRef r in e.merged)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -151,43 +160,16 @@ class _ExerciseDetailState extends State<ExerciseDetail> {
                 ],
               ),
             ),
-          LabeledField(
-            key: const ValueKey<String>('note-field'),
-            label: 'My note',
-            controller: _note,
-            hint: 'Your own words about this exercise',
-            minLines: 2,
-            maxLines: 6,
-            maxLength: 600,
-            autocorrect: true,
-            onChanged: (String _) => setState(() {}),
-          ),
-          if (noteChanged) ...<Widget>[
-            const SizedBox(height: 10),
-            OgButton(
-              key: const ValueKey<String>('note-save'),
-              onPressed: _busy ? null : () => _run(() => _store.setNote(e, _note.text.trim())),
-              child: const Text('Save note'),
+          const SizedBox(height: 12),
+          GestureDetector(
+            key: const ValueKey<String>('archive-link'),
+            behavior: HitTestBehavior.opaque,
+            onTap: _archive,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Text('Archive this exercise', style: OG.muted(size: 14, weight: FontWeight.w600).copyWith(height: 20 / 14)),
             ),
-          ],
-          const SizedBox(height: 18),
-          LabeledField(
-            key: const ValueKey<String>('rename-field'),
-            label: 'Name',
-            controller: _name,
-            maxLength: 80,
-            autocorrect: true,
-            helper: 'Only your name for it changes. Your history stays.',
-            onChanged: (String _) => setState(() {}),
           ),
-          const SizedBox(height: 10),
-          OgButton(
-            key: const ValueKey<String>('rename-save'),
-            onPressed: _busy || !nameChanged ? null : () => _run(() => _store.rename(e, _name.text.trim())),
-            child: const Text('Rename'),
-          ),
-          const SizedBox(height: 8),
-          SheetLink(key: const ValueKey<String>('archive-link'), label: 'Archive this exercise', onTap: _archive),
         ],
       ),
     );

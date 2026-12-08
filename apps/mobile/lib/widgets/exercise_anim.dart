@@ -102,7 +102,10 @@ Future<Offset> poseShiftOf(ui.Image image) async {
 /// animations switched off in the system, it shows only the start pose.
 /// [size] is the width; without it the widget fills the width it is given.
 class ExerciseAnim extends StatefulWidget {
-  const ExerciseAnim({super.key, required this.image, this.size, this.square = false});
+  const ExerciseAnim({super.key, required this.image, this.size, this.square = false, this.framed = true});
+
+  /// False: no border and no corners, for a picture inside a box that has its own.
+  final bool framed;
 
   /// A square card that shows the middle of each half (the drawing sits there). For a small picture.
   final bool square;
@@ -223,8 +226,26 @@ class _ExerciseAnimState extends State<ExerciseAnim> {
     return LayoutBuilder(builder: (BuildContext context, BoxConstraints c) {
       final double w = widget.size ?? (c.hasBoundedWidth ? c.maxWidth : 72);
       final double h = widget.square ? w : w * 4 / 3;
-      final double innerW = w - 2 * OG.borderWidth;
+      final double innerW = widget.framed ? w - 2 * OG.borderWidth : w;
       final double innerH = innerW * 4 / 3;
+      if (!widget.framed) {
+        return SizedBox(
+          key: const ValueKey<String>('exercise-anim-card'),
+          width: w,
+          height: h,
+          child: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              _half(innerW, innerH, Alignment.centerLeft, -_shift / 2),
+              AnimatedOpacity(
+                opacity: _end ? 1 : 0,
+                duration: exerciseAnimFade,
+                child: _half(innerW, innerH, Alignment.centerRight, _shift / 2),
+              ),
+            ],
+          ),
+        );
+      }
       return Container(
         key: const ValueKey<String>('exercise-anim-card'),
         width: w,

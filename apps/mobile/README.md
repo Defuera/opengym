@@ -116,7 +116,9 @@ becomes text in the field (ADR-034). A 2-second countdown then starts (ADR-050,
 the text is read, then Edit with a filling border (no Send). The message sends by
 itself unless the person taps Edit, types, or leaves the screen.
 
-Exercise chat (ADR-051): "This is not what I do" on the exercise sheet opens the
+Exercise sheet (ADR-051 addendum, 2026-12-08): one layout (label, picture, name, then a card with the movement and chips, or the "needs input" line and the button "Describe it to the coach"). A guess has "Yes, that's right". An exercise with no movement text (`MyExercise.needsInput`) shows the orange "!" (`lib/widgets/needs_input_badge.dart`) after its name, also in My exercises and on the session card. No bottom sheet has a close button: it closes by swipe, tap outside or Back.
+
+Exercise chat (ADR-051): "Edit with the coach" and "Describe it to the coach" on the exercise sheet open the
 one chat in a new thread with the context `my_exercise` (`lib/screens/exercise_chat.dart`).
 The coach asks, then drafts the exercise (`draft_exercise`). The draft shows as a
 `LogDraftCard` with old -> new rows (`lib/models/exercise_draft.dart`) and the

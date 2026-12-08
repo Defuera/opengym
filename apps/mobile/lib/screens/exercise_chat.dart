@@ -4,7 +4,7 @@ import '../app/deps.dart';
 import '../models.dart';
 import 'chat_screen.dart';
 
-/// "This is not what I do" (ADR-051): opens the one chat about the person's
+/// "Edit with the coach" and "Describe it to the coach" (ADR-051): opens the one chat about the person's
 /// own exercise. It is a new thread with the context `my_exercise` (the pin
 /// line at the top names the exercise) and an empty composer. The coach asks
 /// until it knows how one repetition goes, then drafts the exercise; nothing

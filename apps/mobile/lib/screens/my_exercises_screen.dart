@@ -100,6 +100,7 @@ class _MyExercisesScreenState extends State<MyExercisesScreen> {
           libraryName: e.otherName,
           stats: exerciseStats(e),
           notChecked: !e.checkedByPerson,
+          needsInput: e.needsInput,
           onTap: () => showExerciseSheet(context, widget.deps, id: e.userExerciseId),
           sameAs: same?.myName,
           onMerge: same == null ? null : () => _merge(e, same),

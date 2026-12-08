@@ -71,10 +71,12 @@ class _SessionScreenState extends State<SessionScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     store.countdown.setScreenVisible(this, true);
+    deps?.exercises.start(); // the cards show which exercise the coach cannot describe
   }
 
   @override
   void dispose() {
+    deps?.exercises.stop();
     WidgetsBinding.instance.removeObserver(this);
     store.countdown.setScreenVisible(this, false); // left the screen: let the phone sleep
     super.dispose();
@@ -417,6 +419,7 @@ class _SessionScreenState extends State<SessionScreen>
                     ...<Widget>[
                       ExerciseStrip(
                         store: store,
+                        exercises: deps?.exercises,
                         onAdd: () => _addExercise(context),
                       ),
                       Expanded(

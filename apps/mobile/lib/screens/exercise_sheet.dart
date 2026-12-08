@@ -16,12 +16,11 @@ Future<void> showExerciseSheet(BuildContext context, AppDeps deps, {String? name
   return showOgSheet<void>(
     context,
     (BuildContext c) => ExerciseSheetBody(deps: deps, name: name, id: id),
-    title: 'Exercise',
     scroll: false,
   );
 }
 
-/// Follows the exercise live. "This is not what I do" opens the coach chat.
+/// Follows the exercise live. "Edit with the coach" and "Describe it to the coach" open the exercise chat.
 class ExerciseSheetBody extends StatefulWidget {
   const ExerciseSheetBody({super.key, required this.deps, this.name, this.id});
 

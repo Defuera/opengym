@@ -116,13 +116,15 @@ becomes text in the field (ADR-034). A 2-second countdown then starts (ADR-050,
 the text is read, then Edit with a filling border (no Send). The message sends by
 itself unless the person taps Edit, types, or leaves the screen.
 
-Exercise sheet (ADR-051 addendum, 2026-12-08): one layout (label, picture, name, then a card with the movement and chips, or the "needs input" line and the button "Describe it to the coach"). A guess has "Yes, that's right". An exercise with no movement text (`MyExercise.needsInput`) shows the orange "!" (`lib/widgets/needs_input_badge.dart`) after its name, also in My exercises and on the session card. No bottom sheet has a close button: it closes by swipe, tap outside or Back.
+Exercise sheet (ADR-051 addendum, 2026-12-08): one layout (label, picture, name, then a card with the movement and chips, or the "needs input" line and the button "Describe it to the coach"). A guess has "Yes, that's right". An exercise with no movement text (`MyExercise.needsInput`) shows the orange "!" (`lib/widgets/needs_input_badge.dart`) after its name, on the sheet only (ADR-054; not on session cards or in My exercises). No bottom sheet has a close button: it closes by swipe, tap outside or Back.
 
 Exercise chat (ADR-051): "Edit with the coach" and "Describe it to the coach" on the exercise sheet open the
 one chat in a new thread with the context `my_exercise` (`lib/screens/exercise_chat.dart`).
 The coach asks, then drafts the exercise (`draft_exercise`). The draft shows as a
 `LogDraftCard` with old -> new rows (`lib/models/exercise_draft.dart`) and the
 buttons Approve and Change something; approving needs a connection.
+
+Start while an old session is open (ADR-054): `AppStore.begin` finishes an open session that has a done set at its last set (`finish(endedAt:)`), then begins the new one; `announceAutoFinish` (`lib/screens/open_session_check.dart`) shows one line. Home offers "Finish" when the last set is over 3 hours old.
 
 Edit with the coach (ADR-053): the recap menu opens a new chat with the context `session` and the session id (`lib/screens/session_edit_chat.dart`); the server adds `sessionInView`.
 

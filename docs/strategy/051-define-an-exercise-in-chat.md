@@ -106,3 +106,7 @@ Open points:
 - Expected: 0.
 - Read date: 2026-12-21.
 - Status of the read: not done. The verdict is written on or after the read date.
+
+## Addendum 2026-12-09: the badge is on the sheet only
+
+The owner, 2026-12-09: "remove icons from chips, and let's only show them on detailed exercise page, so on bottom sheet." The orange "!" shows only on the Exercise sheet, no longer on the session cards, the exercise title or My exercises. See ADR-054.

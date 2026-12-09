@@ -106,6 +106,10 @@ class OutboxOp {
           type: str(args['type']),
           text: str(args['text']),
           at: intOf(args['at']),
+          fileIds: <String>[
+            for (final Object? id in (args['fileIds'] as List<dynamic>? ?? const <dynamic>[]))
+              if (id is String && id.isNotEmpty) id,
+          ],
         );
       case goalCreate:
         return c.createGoal(

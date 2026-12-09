@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'story_builders.dart';
+import 'story_composer.dart';
 import 'story_net.dart';
 import 'story_net_stateful.dart';
 import 'story_stateful.dart';
@@ -39,6 +40,8 @@ final List<GalleryStory> galleryStories = <GalleryStory>[
   const GalleryStory(title: 'ChatBubble and SavedChips', builder: chatStory),
   const GalleryStory(title: 'AttachmentChip', builder: attachmentStory),
   GalleryStory(title: 'ComposerBar', builder: (BuildContext c) => const ComposerDemo()),
+  const GalleryStory(title: 'Composer configurations (chat, comment, start note, log text, feedback)', builder: composerPresetsStory),
+  GalleryStory(title: 'Composer knobs', builder: (BuildContext c) => const ComposerKnobsDemo()),
   GalleryStory(title: 'ComposerBar send countdown', builder: (BuildContext c) => const ComposerCountdownDemo()),
   GalleryStory(title: 'ComposerBar transcribing', builder: (BuildContext c) => const ComposerTranscribingDemo()),
   const GalleryStory(title: 'ThreadCard', builder: threadCardStory),

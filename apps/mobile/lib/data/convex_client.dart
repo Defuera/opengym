@@ -152,6 +152,7 @@ abstract class ConvexClient {
     required String type,
     required String text,
     required int at,
+    List<String>? fileIds,
   });
   Future<void> createGoal({
     required String goalId,
@@ -261,6 +262,7 @@ abstract class ConvexClient {
     String? feedback,
     String? previousRequestId,
     List<Map<String, dynamic>>? previousPlan,
+    List<String>? fileIds,
   });
 
   /// The same command as [requestStart], sent as one HTTPS request instead of
@@ -273,6 +275,7 @@ abstract class ConvexClient {
     String? feedback,
     String? previousRequestId,
     List<Map<String, dynamic>>? previousPlan,
+    List<String>? fileIds,
   });
 
   /// The state of one start request; null while the server has none.
@@ -514,6 +517,7 @@ class DartvexConvexClient implements ConvexClient {
     String? feedback,
     String? previousRequestId,
     List<Map<String, dynamic>>? previousPlan,
+    List<String>? fileIds,
   }) =>
       <String, dynamic>{
         'requestId': requestId,
@@ -522,6 +526,7 @@ class DartvexConvexClient implements ConvexClient {
         if (feedback != null) 'feedback': feedback,
         if (previousRequestId != null) 'previousRequestId': previousRequestId,
         if (previousPlan != null) 'previousPlan': previousPlan,
+        if (fileIds != null && fileIds.isNotEmpty) 'fileIds': fileIds,
       };
 
   @override
@@ -532,6 +537,7 @@ class DartvexConvexClient implements ConvexClient {
     String? feedback,
     String? previousRequestId,
     List<Map<String, dynamic>>? previousPlan,
+    List<String>? fileIds,
   }) =>
       _mutate(
         'commands/start:request',
@@ -542,6 +548,7 @@ class DartvexConvexClient implements ConvexClient {
           feedback: feedback,
           previousRequestId: previousRequestId,
           previousPlan: previousPlan,
+          fileIds: fileIds,
         ),
       );
 
@@ -553,6 +560,7 @@ class DartvexConvexClient implements ConvexClient {
     String? feedback,
     String? previousRequestId,
     List<Map<String, dynamic>>? previousPlan,
+    List<String>? fileIds,
   }) async {
     await _api().mutation('commands/start:request', <String, dynamic>{
       'token': _token,
@@ -563,6 +571,7 @@ class DartvexConvexClient implements ConvexClient {
         feedback: feedback,
         previousRequestId: previousRequestId,
         previousPlan: previousPlan,
+        fileIds: fileIds,
       ),
     });
   }
@@ -723,12 +732,14 @@ class DartvexConvexClient implements ConvexClient {
     required String type,
     required String text,
     required int at,
+    List<String>? fileIds,
   }) {
     return _mutate('commands/sessions:logText', <String, dynamic>{
       'sessionId': sessionId,
       'type': type,
       'text': text,
       'at': at,
+      if (fileIds != null && fileIds.isNotEmpty) 'fileIds': fileIds,
     });
   }
 

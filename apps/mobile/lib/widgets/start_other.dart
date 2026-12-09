@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'labeled_field.dart';
+import '../theme.dart';
 import 'og_button.dart';
 import 'start_details.dart';
 
@@ -11,11 +11,16 @@ class StartOther extends StatelessWidget {
   const StartOther({
     super.key,
     required this.text,
+    required this.input,
     required this.onBack,
     required this.onStart,
   });
 
+  /// Read only to switch "Start" on and off.
   final TextEditingController text;
+
+  /// The shared composer for the text (and the photos and files), built by the screen.
+  final Widget input;
   final VoidCallback onBack;
   final VoidCallback onStart;
 
@@ -29,15 +34,13 @@ class StartOther extends StatelessWidget {
         const SizedBox(height: 8),
         Flexible(
           child: SingleChildScrollView(
-            child: LabeledField(
-              label: 'What do you want to do?',
-              controller: text,
-              hint: 'quick home session, 15 min',
-              maxLength: 2000,
-              minLines: 2,
-              maxLines: 4,
-              autocorrect: true,
-              keyboardType: TextInputType.multiline,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text('What do you want to do?', style: OG.muted(size: 14, weight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                ClipRRect(borderRadius: BorderRadius.circular(16), child: input),
+              ],
             ),
           ),
         ),

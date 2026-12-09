@@ -593,6 +593,7 @@ class FakeConvexClient implements ConvexClient {
   /// Start requests the app sent, in order: id and text.
   final List<(String, String?)> startSent = <(String, String?)>[];
   final List<String?> startNames = <String?>[];
+  final List<List<String>?> startFileIds = <List<String>?>[];
 
   /// Feedback and previous request id of each start request ([null] when none).
   final List<(String?, String?)> startFeedback = <(String?, String?)>[];
@@ -620,6 +621,7 @@ class FakeConvexClient implements ConvexClient {
     String? feedback,
     String? previousRequestId,
     List<Map<String, dynamic>>? previousPlan,
+    List<String>? fileIds,
   }) async {
     final Completer<void>? gate = startSendGate;
     if (gate != null) {
@@ -634,6 +636,7 @@ class FakeConvexClient implements ConvexClient {
     startNames.add(name);
     startFeedback.add((feedback, previousRequestId));
     startPreviousPlans.add(previousPlan);
+    startFileIds.add(fileIds);
     startRequests.putIfAbsent(requestId, () => Live<StartRequest?>());
   }
 
@@ -649,6 +652,7 @@ class FakeConvexClient implements ConvexClient {
     String? feedback,
     String? previousRequestId,
     List<Map<String, dynamic>>? previousPlan,
+    List<String>? fileIds,
   }) async {
     startHttpSent.add(requestId);
     final Object? e = httpStartError;
@@ -1176,6 +1180,7 @@ class FakeConvexClient implements ConvexClient {
   /// stores the session as the server does (pending); a test lets the "job"
   /// finish with [finishParse].
   final Map<String, (String, String, int)> loggedTexts = <String, (String, String, int)>{};
+  final Map<String, List<String>?> loggedFileIds = <String, List<String>?>{};
 
   @override
   Future<void> logSessionText({
@@ -1183,9 +1188,11 @@ class FakeConvexClient implements ConvexClient {
     required String type,
     required String text,
     required int at,
+    List<String>? fileIds,
   }) async {
     _command('logSessionText:$sessionId');
     loggedTexts.putIfAbsent(sessionId, () => (type, text, at));
+    loggedFileIds.putIfAbsent(sessionId, () => fileIds);
     serverSessions.putIfAbsent(
       sessionId,
       () => Session(

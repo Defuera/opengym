@@ -138,5 +138,23 @@ void main() {
       expect(fake.loggedTexts['a'], ('Run', '30 min', 5));
       box.dispose();
     });
+
+    test('the file ids of a text ride in the queued op, and an old op without them still sends', () async {
+      final FakeConvexClient fake = FakeConvexClient();
+      final Outbox box = Outbox(
+        repo: InMemoryOutboxRepository(),
+        client: fake,
+        isConnected: () => true,
+        retryAfter: const Duration(hours: 1),
+      );
+      final Session a = Session(id: 'a', kind: 'activity', type: 'Run', startedAt: 5, endedAt: 5, note: '30 min', parse: 'pending');
+      final Session b = Session(id: 'b', kind: 'activity', type: 'Run', startedAt: 6, endedAt: 6, note: '40 min', parse: 'pending');
+      await box.logText(a, fileIds: <String>['f1', 'f2']);
+      await box.logText(b);
+      await box.flush();
+      expect(fake.loggedFileIds['a'], <String>['f1', 'f2']);
+      expect(fake.loggedFileIds['b'], anyOf(isNull, isEmpty));
+      box.dispose();
+    });
   });
 }

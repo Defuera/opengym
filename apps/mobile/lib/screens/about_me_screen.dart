@@ -59,6 +59,7 @@ class _AboutMeScreenState extends State<AboutMeScreen> {
         about: _about,
         limitId: l.id,
         exercises: widget.exercises,
+        deps: d,
         onAskCoach: d == null ? null : () => openLimitChat(Navigator.of(c), d, change: l),
       ),
     ));

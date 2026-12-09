@@ -1,6 +1,3 @@
-import 'dart:io';
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 
 import '../app/deps.dart';
@@ -8,13 +5,14 @@ import '../data/upload_item.dart';
 import '../entry_text.dart';
 import '../models.dart';
 import '../planner.dart';
+import '../stores/composer_controller.dart';
 import '../stores/entries_store.dart';
 import '../theme.dart';
 import '../widgets/attachment_strip.dart';
-import '../widgets/composer_bar.dart';
+import '../widgets/composer_options.dart';
 import '../widgets/note_box.dart';
 import '../widgets/og_icon_button.dart';
-import 'attach_flow.dart';
+import 'composer_field.dart';
 
 const String entryOfflineNote = 'Offline. Notes need a connection to save.';
 
@@ -33,13 +31,18 @@ class EntryFormScreen extends StatefulWidget {
 }
 
 class _EntryFormScreenState extends State<EntryFormScreen> {
-  final TextEditingController _text = TextEditingController();
-  final FocusNode _focus = FocusNode();
+  final ComposerController _input = ComposerController();
+  TextEditingController get _text => _input.text;
   late final String _id;
   late DateTime _at;
   late final List<EntryFile> _existing;
-  final List<NewEntryFile> _added = <NewEntryFile>[];
+  /// The new files as the store sends them. One object per picked file, so a retry after a failed save does not upload twice.
+  final Map<UploadItem, NewEntryFile> _sent = Map<UploadItem, NewEntryFile>.identity();
   String? _pickError;
+
+  List<NewEntryFile> get _added => <NewEntryFile>[
+        for (final UploadItem u in _input.files.items) _sent.putIfAbsent(u, () => NewEntryFile(u)),
+      ];
 
   EntriesStore get _store => widget.deps.entries;
 
@@ -56,13 +59,12 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
 
   @override
   void dispose() {
-    _text.dispose();
-    _focus.dispose();
+    _input.dispose();
     _store.error = null; // a failure of this form is not shown on the next screen
     super.dispose();
   }
 
-  int get _fileCount => _existing.length + _added.length;
+  int get _fileCount => _existing.length + _input.files.items.length;
 
   bool get _canSave => _text.text.trim().isNotEmpty || _fileCount > 0;
 
@@ -83,50 +85,12 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
     }
   }
 
-  void _add(UploadItem item) {
-    if (_fileCount >= entryMaxFiles) {
-      _pickError = 'A note holds up to $entryMaxFiles files.';
-      return;
-    }
-    _added.add(NewEntryFile(item));
-  }
-
-  Future<void> _attach() async {
-    _pickError = null; // [_add] sets it again when a pick did not fit
-    final String? error = await runAttachFlow(context, widget.deps.pickers, _add, includeCamera: false);
-    if (mounted) {
-      setState(() => _pickError = error ?? _pickError);
-    }
-  }
-
-  Future<void> _camera() async {
-    _pickError = null;
-    final String? error = await runCameraFlow(widget.deps.pickers, _add);
-    if (mounted) {
-      setState(() => _pickError = error ?? _pickError);
-    }
-  }
-
-  ImageProvider _preview(UploadItem item) {
-    final List<int>? b = item.bytes;
-    return b != null ? MemoryImage(Uint8List.fromList(b)) : FileImage(File(item.path));
-  }
-
-  /// What is attached now, in the composer strip: the files the note has, then the new ones.
-  List<StripItem> _strip() => <StripItem>[
+  /// The files the note already has, before the new ones in the composer strip.
+  List<StripItem> _leading() => <StripItem>[
         for (final EntryFile f in _existing) StripItem(name: f.name, image: f.isImage && f.url != null ? NetworkImage(f.url!) : null),
-        for (final NewEntryFile f in _added) StripItem(name: f.item.name, image: f.item.mime.startsWith('image/') ? _preview(f.item) : null),
       ];
 
-  void _removeAt(int i) {
-    setState(() {
-      if (i < _existing.length) {
-        _existing.removeAt(i);
-      } else {
-        _added.removeAt(i - _existing.length);
-      }
-    });
-  }
+  void _removeExisting(int i) => setState(() => _existing.removeAt(i));
 
   Future<void> _pickDate() async {
     final DateTime now = DateTime.now();
@@ -222,18 +186,28 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
                     ],
                   ),
                 ),
-                ComposerBar(
-                  controller: _text,
-                  focusNode: _focus,
-                  maxLength: entryMaxText,
-                  hint: _fileCount > 0 ? 'Add a comment: "dinner"' : 'A meal, how you feel, anything.',
-                  sending: busy,
-                  offlineNote: online ? null : entryOfflineNote,
-                  attachments: _strip(),
-                  onRemoveAttachment: busy ? null : _removeAt,
-                  onAttach: _attach,
-                  onCamera: _camera,
-                  onSend: _save,
+                ListenableBuilder(
+                  listenable: Listenable.merge(<Listenable>[_text, _input.files]),
+                  builder: (BuildContext context, Widget? child) => ComposerField(
+                    deps: widget.deps,
+                    controller: _input,
+                    options: ComposerOptions(
+                      // The note has no send countdown: "send" saves the edit, and a recording only lands in the field.
+                      autoSend: false,
+                      sendLabel: 'Save',
+                      maxLength: entryMaxText,
+                      maxFiles: entryMaxFiles,
+                      noun: 'note',
+                      hint: _fileCount > 0 ? 'Add a comment: "dinner"' : 'A meal, how you feel, anything.',
+                    ),
+                    sending: busy,
+                    offlineNote: online ? null : entryOfflineNote,
+                    leading: _leading(),
+                    onRemoveLeading: busy ? null : _removeExisting,
+                    disabled: busy,
+                    onError: (String? e) => setState(() => _pickError = e),
+                    onSend: _save,
+                  ),
                 ),
               ],
             ),

@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'composer_controller.dart';
+
 /// The steps of the Start tab: the list of types, the "Other" form, the details.
 enum StartStep { types, other, details }
 
@@ -8,10 +10,13 @@ enum StartStep { types, other, details }
 /// sheet; the Start tab only reads it.
 class StartDraft extends ChangeNotifier {
   /// The optional note for today (max 2000).
-  final TextEditingController note = TextEditingController();
+  /// Its photos and files wait in [noteInput] and go with the request.
+  final ComposerController noteInput = ComposerController();
+  TextEditingController get note => noteInput.text;
 
-  /// What the user wants to do, typed under "Other" (max 2000).
-  final TextEditingController otherText = TextEditingController();
+  /// What the user wants to do, typed under "Other" (max 2000), with its files.
+  final ComposerController otherInput = ComposerController();
+  TextEditingController get otherText => otherInput.text;
   StartStep _step = StartStep.types;
   String _type = '';
 
@@ -40,8 +45,8 @@ class StartDraft extends ChangeNotifier {
 
   @override
   void dispose() {
-    note.dispose();
-    otherText.dispose();
+    noteInput.dispose();
+    otherInput.dispose();
     super.dispose();
   }
 }

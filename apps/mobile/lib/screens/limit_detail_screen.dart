@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app/deps.dart';
 import '../models.dart';
 import '../stores/about_store.dart';
 import '../theme.dart';
@@ -25,7 +26,11 @@ class LimitDetailScreen extends StatelessWidget {
     required this.limitId,
     required this.exercises,
     this.onAskCoach,
+    this.deps,
   });
+
+  /// The app's parts (voice in the rule sheet). Null in a screen test.
+  final AppDeps? deps;
 
   /// Opens the chat to change this limit (ADR-032, step D). Null: no link.
   final VoidCallback? onAskCoach;
@@ -41,6 +46,7 @@ class LimitDetailScreen extends StatelessWidget {
       context,
       exercises: exercises,
       initial: index == null ? null : l.rules[index],
+      deps: deps,
     );
     if (r == null || !context.mounted) {
       return;

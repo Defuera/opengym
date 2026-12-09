@@ -143,7 +143,7 @@ Future<AppDeps> compose() async {
   store.onTextLogged = (String id) {
     final session = store.sessionById(id);
     if (session != null) {
-      unawaited(outbox.logText(session).then((_) => about.askAfter(id)));
+      unawaited(outbox.logText(session, fileIds: store.takeLogFiles(id)).then((_) => about.askAfter(id)));
       reviews.watch(id);
     }
   };

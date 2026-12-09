@@ -30,12 +30,13 @@ class StartRun {
     String? feedback,
     String? previousRequestId,
     List<Map<String, dynamic>>? previousPlan,
+    List<String>? fileIds,
     required Duration budget,
     this.pollEvery = const Duration(seconds: 3),
     this.wsSendWait = const Duration(seconds: 4),
   }) : requestId = newId() {
     _timer = Timer(budget, _giveUp);
-    _start(client, name, text, feedback, previousRequestId, previousPlan);
+    _start(client, name, text, feedback, previousRequestId, previousPlan, fileIds);
   }
 
   final String requestId;
@@ -74,6 +75,7 @@ class StartRun {
     String? feedback,
     String? previousRequestId,
     List<Map<String, dynamic>>? previousPlan,
+    List<String>? fileIds,
   ) {
     // Listen first, so an answer cannot be missed.
     _sub = client.watchStartRequest(requestId).listen(
@@ -89,6 +91,7 @@ class StartRun {
         String? feedback,
         String? previousRequestId,
         List<Map<String, dynamic>>? previousPlan,
+        List<String>? fileIds,
       }) call,
     ) =>
         () => call(
@@ -98,6 +101,7 @@ class StartRun {
               feedback: feedback,
               previousRequestId: previousRequestId,
               previousPlan: previousPlan,
+              fileIds: fileIds,
             );
     _sendHttp = send(client.requestStartOverHttp);
     _poller = Timer.periodic(pollEvery, (_) => _tick(client));

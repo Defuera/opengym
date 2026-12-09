@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
-import 'labeled_field.dart';
 import 'og_button.dart';
 
 /// The body of the "Change plan" sheet: one text field for what to change, a
-/// "Rebuild" button, and a line when offline or after a failure. The caller
-/// owns [controller], so typed text survives closing the sheet.
+/// "Rebuild" button, and a line when offline or after a failure. The text is
+/// written in [input], the shared composer (text, voice, photos, files), which
+/// the screen builds on [controller]. The caller owns [controller], so typed text
+/// survives closing the sheet.
 class ProposalFeedback extends StatelessWidget {
   const ProposalFeedback({
     super.key,
     required this.controller,
+    required this.input,
     required this.failed,
     required this.online,
     required this.onRebuild,
@@ -21,6 +23,9 @@ class ProposalFeedback extends StatelessWidget {
   final String hint;
 
   final TextEditingController controller;
+
+  /// The composer on [controller] (no send button of its own: "Rebuild" is the action).
+  final Widget input;
   final bool failed;
   final bool online;
 
@@ -45,15 +50,7 @@ class ProposalFeedback extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            LabeledField(
-              controller: controller,
-              hint: hint,
-              maxLength: 1000,
-              maxLines: 4,
-              minLines: 2,
-              autocorrect: true,
-              keyboardType: TextInputType.multiline,
-            ),
+            input,
             const SizedBox(height: 12),
             OgButton(
               variant: OgVariant.accent,

@@ -39,8 +39,9 @@ class PlanStore extends ChangeNotifier {
 
   /// Sends a start request (a fixed [name] and an optional wish [text]) and
   /// watches it. The request is not a fact: it never goes to the outbox. See [StartRun].
-  StartRun requestStart({String? name, String? text}) =>
-      StartRun(client: _client, name: name, text: text, budget: startBudget);
+  /// [fileIds] are files the person already uploaded; they go with the request.
+  StartRun requestStart({String? name, String? text, List<String>? fileIds}) =>
+      StartRun(client: _client, name: name, text: text, fileIds: fileIds, budget: startBudget);
 
   /// The exercises of [plan] as fresh, not-yet-done session exercises.
   List<Exercise> exercisesFor(Plan plan) => exercisesOf(plan.exercises);

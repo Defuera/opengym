@@ -573,11 +573,19 @@ class AppStore extends ChangeNotifier {
     _commit();
   }
 
+  final Map<String, List<String>> _logFiles = <String, List<String>>{};
+
+  /// The ids of the files that went with the text of session [id], once; then none.
+  List<String> takeLogFiles(String id) => _logFiles.remove(id) ?? const <String>[];
+
   /// Logs an activity as one text (ADR-018). The session is saved at once with
   /// the text word for word as its note and `parse: pending`; the server then
   /// reads the text into minutes, distance and exercises and the session
   /// updates by itself. Returns the id, or null when [text] is blank.
-  String? logText(String type, String text) {
+  ///
+  /// [fileIds] (already uploaded) wait in [takeLogFiles] until the outbox call
+  /// ([onTextLogged]) collects them.
+  String? logText(String type, String text, {List<String> fileIds = const <String>[]}) {
     final String t = text.trim();
     if (t.isEmpty) {
       return null;
@@ -595,6 +603,9 @@ class AppStore extends ChangeNotifier {
       parse: 'pending',
     ));
     _commit();
+    if (fileIds.isNotEmpty) {
+      _logFiles[id] = fileIds;
+    }
     onTextLogged?.call(id);
     return id;
   }

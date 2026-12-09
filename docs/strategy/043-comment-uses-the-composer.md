@@ -35,3 +35,62 @@ The comment on an exercise (ADR-029) was written in `showTextSheet`: one text fi
 - Not verified on a device: the camera and library on a phone, a large photo on a slow link, and the sheet with the keyboard open on a small screen. The tests use fake pickers and a fake client.
 - A photo picked while online and saved after the link drops fails the upload and stays in the sheet; the person can save the text by removing the photo.
 - Other free-text fields that are not the composer are listed in the report of this change, not here.
+
+## Addendum 2026-12-09: every free-words field has voice, photos and files, from one configurable component
+
+The owner wrote on 2026-12-09, with a screenshot of the Start sheet ("Gym", "Anything for today? (optional)") that showed a plain text box with no mic and no attach button: "I want to be able to have normal input here, voice, files, everything. I told you 10 times already." His rule of 2026-11-27 (`docs/requirements.md`) was already: every place where the person writes free words uses the same input as the chat. Only some screens followed it.
+
+On how to build it he said the same day: "Don't need to check all the text fields, just you need to use storybook and components and reuse those storybook components and make them configurable."
+
+### One component, configured
+
+- `ComposerBar` (`lib/widgets/composer_bar.dart`) is the look. It got `minLines` and `maxLines`. A part is on when its callback is given.
+- `ComposerOptions` (`lib/widgets/composer_options.dart`) is the configuration: voice, camera, "+", images only, send button, countdown, send label, file limit, text limit, hint, lines. Presets: `chat`, `field` (a screen with its own button), `textAndVoice`.
+- `ComposerField` (`lib/screens/composer_field.dart`) is the one connected wrapper. It wires `VoiceController`, the pickers and the strip once. `ComposerController` (`lib/stores/composer_controller.dart`) holds the text, the focus and the files, and uploads them (`uploadAll`; the ids stay the same on a retry, so a file goes up once). No screen makes its own recorder or picker code now: the chat (through `CoachComposerFiles`, which keeps its files in the message store), the comment sheet, the note edit form, and every screen below use it.
+- The gallery has the configurations in one list ("Composer configurations") and a story with one switch per part ("Composer knobs"). Test: `test/gallery_composer_test.dart`.
+
+### Audit
+
+"Free words" means the person writes what he wants, in his own words, to the app or the coach. A number, a name or title, a search, or a setting (URL, token, model id) is not.
+
+| Place | Free words | Before | After |
+|---|---|---|---|
+| Chat (`chat_screen.dart`), exercise chat, log chat | yes | text, voice, camera, "+", countdown | same; now through `ComposerField` (`ComposerOptions.chat`) |
+| Comment on an exercise (`comment_sheet.dart`) | yes | text, voice, camera, "+" (photos only) | same, through `ComposerField`; the countdown still saves (ADR-050, kept) |
+| Start: note under a type (`start_details.dart`) | yes | text only | text, voice, camera, "+"; photos and files go with the request |
+| Start: "Other" (`start_other.dart`) | yes | plain field | same as the note |
+| Log by text (`activity_log_form.dart`) | yes | plain field | text, voice, camera, "+"; files go with the log |
+| Plan feedback (`proposal_feedback.dart`, in `ProposalCard`) | yes | plain field | takes the composer as `input`. No screen shows it today (checked by search: no caller passes `feedback` to `ProposalCard`), so it is ready for the day one does |
+| Note edit form (`entry_form_screen.dart`) | yes | text, camera, "+", no voice | now with voice; the transcript only lands (no countdown), the button saves |
+| Session note in the edit screen (`session_edit_screen.dart`) | yes | plain field | text and voice; no files (a session has no file list) |
+| Limit rule (`limit_sheets.dart`) | yes | plain field | text and voice; no files (a rule is 120 characters for the coach) |
+| Record, "Text, pasted" (`record_sheets.dart`) | no | plain field | unchanged. A record is pasted text kept word for word, and it never goes to an AI provider (ADR-015). A transcript could change the words. Open point for the owner |
+| Record title and date, session focus, minutes, kilometres | no | plain | unchanged (names, numbers) |
+| Text sheet (`text_sheet.dart`): rename a chat, set reps, kilograms, time | no | plain | unchanged (a title and numbers). All callers checked |
+| Search my exercises, exercise picker | no | plain | unchanged (search) |
+| Server URL, token, model id (`coach_model_section.dart`, settings) | no | plain | unchanged (settings) |
+| Import of files (`import_screen.dart`) | no text | files only | unchanged |
+
+### What each screen does with voice and files
+
+- **Chat, comment:** the transcript lands in the field and the 2-second countdown starts (ADR-050). Send is safe to repeat there.
+- **Start note, Start "Other", log by text, plan feedback, note edit form:** "send" would mean "start", "log", "rebuild" or "save", so the countdown is off. The transcript only lands in the field and the person presses the screen's own button. `ComposerOptions.field` has no send button and no countdown. (The note edit form keeps its send button, which saves, with the countdown off.)
+- **Session note, limit rule:** text and voice. The camera and "+" are off because the thing has no place for a file. This is the one reason a part may be off.
+- **Files that need a connection:** the files upload before the request goes. On Start the loader shows meanwhile; a failed upload makes no request, says "Could not upload the files. No session was made.", and keeps the files. On log by text a failed upload logs nothing and keeps everything typed. The text alone never waits (log by text) as before. Offline, the log form shows "Offline. The text is saved now. Photos and files need a connection." and the "+" and camera do not work.
+
+### Backend: new optional `fileIds`
+
+- `commands/start:request`: `fileIds?: string[]`, at most 10, the person's own files (not voice recordings). Unknown or another user's id is an error. Stored as `startRequests.fileIds`; a rebuild keeps the files of the request it rebuilds and adds the new ones. `jobs/startRequest:build` sends the images (when the provider takes images) and the text of documents (`filesFromThePerson`) to `build_session`, with the photos of the last day's entries.
+- `commands/sessions:logText`: `fileIds?: string[]`, same rules. The files go to the `parse_log` job (images and document text). They are not stored on the session.
+- Shared checks and loading are in `functions/lib/requestFiles.ts`. Old app builds keep working: the arg is optional.
+
+### Bet
+
+- Metric: the owner's reports of a free-words field without voice or files.
+- Before: this report (2026-12-09) and the one of 2026-11-27.
+- Expected: 0.
+- Read date: 2026-12-23. Write the verdict here.
+
+### Not verified
+
+Verified by tests with fake pickers, a fake recorder and a fake client: the buttons are on each screen, a picked photo uploads once and its id reaches the command, a transcript lands without starting or saving. Not verified on a phone or against the live backend: the real camera, library and microphone, and what the coach does with the photos of a start request or a log text.

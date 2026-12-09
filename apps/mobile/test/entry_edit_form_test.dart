@@ -18,7 +18,8 @@ import 'support/dismiss_sheet.dart';
 /// The one button of the shared composer saves the note.
 Finder _save() => find.byKey(const ValueKey<String>('composer-send'));
 
-bool _enabled(WidgetTester t) => t.widget<GestureDetector>(_save()).onTap != null;
+/// With nothing to save the mic stands in the place of send (voice), so no send button counts as off.
+bool _enabled(WidgetTester t) => _save().evaluate().isNotEmpty && t.widget<GestureDetector>(_save()).onTap != null;
 
 /// "+" opens the attach sheet; [label] is Photo library, Camera or File.
 Future<void> _attach(WidgetTester t, String label) async {
@@ -72,6 +73,17 @@ void main() {
     await t.enterText(find.byType(TextField), 'Oats and eggs');
     await t.pump();
     expect(_enabled(t), isTrue);
+  });
+
+  testWidgets('the note form has voice too (ADR-043 addendum): the mic shows when the note is empty', (WidgetTester t) async {
+    await _open(t);
+    expect(find.byKey(const ValueKey<String>('composer-mic')), findsNothing); // a text and a photo: send is shown
+    await t.tap(find.byKey(const ValueKey<String>('thumb-remove')));
+    await t.enterText(find.byType(TextField), '');
+    await t.pump();
+    expect(find.byKey(const ValueKey<String>('composer-mic')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('composer-plus')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('composer-camera')), findsOneWidget);
   });
 
   testWidgets('a new file uploads first, then the entry is saved with the same id', (WidgetTester t) async {

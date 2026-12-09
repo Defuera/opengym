@@ -15,6 +15,7 @@ class ProposalCard extends StatefulWidget {
     super.key,
     required this.child,
     this.feedback,
+    this.feedbackInput,
     this.reason = '',
     this.explicit = true,
     this.busy = false,
@@ -33,6 +34,9 @@ class ProposalCard extends StatefulWidget {
 
   /// Owned by the caller, so typed text survives a rebuild of the screen.
   final TextEditingController? feedback;
+
+  /// The shared composer on [feedback] (built by the screen, which owns the recorder and pickers).
+  final Widget? feedbackInput;
   final String reason;
 
   /// Whether the person must say yes. With false the buttons are not shown.
@@ -64,7 +68,8 @@ class _ProposalCardState extends State<ProposalCard> {
     final String? error = widget.error;
     final TextEditingController? feedback = widget.feedback;
     final void Function(String feedback)? onRebuild = widget.onRebuild;
-    final bool canChange = feedback != null && onRebuild != null;
+    final Widget? feedbackInput = widget.feedbackInput;
+    final bool canChange = feedback != null && feedbackInput != null && onRebuild != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -97,6 +102,7 @@ class _ProposalCardState extends State<ProposalCard> {
         if (canChange && _change)
           ProposalFeedback(
             controller: feedback,
+            input: feedbackInput,
             failed: false,
             online: widget.online && !widget.busy,
             hint: widget.feedbackHint,

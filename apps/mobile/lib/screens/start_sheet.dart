@@ -5,16 +5,20 @@ import 'package:flutter/material.dart';
 import '../activity_log.dart';
 import '../app/deps.dart';
 import '../data/screen_awake.dart';
+import '../stores/connection_store.dart';
 import '../models.dart';
+import '../stores/composer_controller.dart';
 import '../stores/start_draft.dart';
 import '../stores/start_run.dart';
 import '../theme.dart';
+import '../widgets/composer_options.dart';
 import '../widgets/new_kind_row.dart';
 import '../widgets/coach_loader.dart';
 import '../widgets/proposal_row.dart';
 import '../widgets/sheet_link.dart';
 import '../widgets/start_details.dart';
 import '../widgets/start_other.dart';
+import 'composer_field.dart';
 import 'start_flow.dart';
 
 /// The Start tab: step 1 lists the activity types of the log, step 2 takes an
@@ -53,6 +57,9 @@ class _StartSheetState extends State<StartSheet> {
   String _typed = '';
   String? _name;
   String? _text;
+
+  /// The ids of the files that went up with this request; a retry sends the same ones.
+  List<String> _fileIds = const <String>[];
 
   /// Why no session was made (the coach did not answer, or offline); null while none failed.
   String? _failed;
@@ -102,7 +109,7 @@ class _StartSheetState extends State<StartSheet> {
     final String t = _draft.type;
     final String note = _draft.note.text.trim();
     if (t.isNotEmpty) {
-      await _request(name: t, text: note.isEmpty ? null : note, fallback: t);
+      await _request(name: t, text: note.isEmpty ? null : note, fallback: t, input: _draft.noteInput);
     }
   }
 
@@ -110,16 +117,46 @@ class _StartSheetState extends State<StartSheet> {
   Future<void> _startOther() async {
     final String text = _draft.otherText.text.trim();
     if (text.isNotEmpty) {
-      await _request(text: text, fallback: activityNameFromText(text));
+      await _request(text: text, fallback: activityNameFromText(text), input: _draft.otherInput);
     }
   }
 
   /// Sends one start request and opens the proposal. When the coach does not
   /// answer, or the phone is offline, no session is made by code (ADR-046): the
   /// sheet says so and offers "Try again" and "Start an empty session".
-  Future<void> _request({String? name, String? text, required String fallback}) async {
+  ///
+  /// [input] holds the photos and files the person added. They upload first
+  /// (they need the link; the loader shows meanwhile) and their ids go with the
+  /// request. A failed upload makes no request and keeps the files in the field.
+  Future<void> _request({String? name, String? text, required String fallback, ComposerController? input}) async {
     if (_run != null || _waiting) {
       return;
+    }
+    if (input != null) {
+      _fileIds = const <String>[];
+      if (input.files.items.isNotEmpty) {
+        _typed = fallback;
+        FocusManager.instance.primaryFocus?.unfocus();
+        setState(() {
+          _waiting = true;
+          _failed = null;
+        });
+        widget.onPreparing(true);
+        final List<String>? ids = await _uploadFiles(input);
+        if (!mounted || !_waiting) {
+          return; // "Start empty now" was pressed during the upload
+        }
+        if (ids == null) {
+          widget.onPreparing(false);
+          setState(() {
+            _waiting = false;
+            _failed = 'Could not upload the files. No session was made.';
+          });
+          return;
+        }
+        _fileIds = ids;
+        setState(() => _waiting = false);
+      }
     }
     _name = name;
     _text = text;
@@ -128,7 +165,7 @@ class _StartSheetState extends State<StartSheet> {
     // right now" is often only the link opening or coming back, so the loader
     // shows at once and the link is waited for (ADR-046, addendum 2026-12-01).
     // Only a link that is still down after the wait is offline.
-    final StartRun? run = widget.deps.connection.connected ? widget.deps.plans.requestStart(name: name, text: text) : null;
+    final StartRun? run = widget.deps.connection.connected ? widget.deps.plans.requestStart(name: name, text: text, fileIds: _fileIds) : null;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _run = run;
@@ -150,9 +187,22 @@ class _StartSheetState extends State<StartSheet> {
         return;
       }
       _waiting = false;
-      return _send(widget.deps.plans.requestStart(name: name, text: text), text);
+      return _send(widget.deps.plans.requestStart(name: name, text: text, fileIds: _fileIds), text);
     }
     return _send(run, text);
+  }
+
+  /// Uploads the waiting files and returns their ids; null when there is no link or an upload failed.
+  Future<List<String>?> _uploadFiles(ComposerController input) async {
+    final ConnectionStore c = widget.deps.connection;
+    if (!c.connected && !await c.waitConnected()) {
+      return null;
+    }
+    try {
+      return await input.uploadAll(widget.deps.client, widget.deps.coach);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _send(StartRun run, String? text) async {
@@ -205,13 +255,24 @@ class _StartSheetState extends State<StartSheet> {
           case StartStep.details:
             return StartDetails(
               title: _draft.type,
-              note: _draft.note,
+              input: ComposerField(
+                key: const ValueKey<String>('start-note'),
+                deps: widget.deps,
+                controller: _draft.noteInput,
+                options: const ComposerOptions.field(maxLength: 2000, hint: 'Short on time, go easy, left hand is sore…'),
+              ),
               onBack: _draft.back,
               onStart: _start,
             );
           case StartStep.other:
             return StartOther(
               text: _draft.otherText,
+              input: ComposerField(
+                key: const ValueKey<String>('start-other'),
+                deps: widget.deps,
+                controller: _draft.otherInput,
+                options: const ComposerOptions.field(maxLength: 2000, hint: 'quick home session, 15 min'),
+              ),
               onBack: _draft.back,
               onStart: _startOther,
             );

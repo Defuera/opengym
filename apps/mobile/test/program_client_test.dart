@@ -86,6 +86,24 @@ void main() {
     expect((m['previousPlan'] as List<dynamic>).length, 1);
   });
 
+  test('requestStart sends fileIds only when there are some (an old server and an old app keep working)', () async {
+    final _Caller c = _Caller();
+    await _client(c).requestStart(requestId: 'r1', name: 'Gym', text: 'knee', fileIds: <String>['f1', 'f2']);
+    await _client(c).requestStart(requestId: 'r2', name: 'Gym');
+    await _client(c).requestStart(requestId: 'r3', name: 'Gym', fileIds: <String>[]);
+    expect(c.mutations[0]['fileIds'], <String>['f1', 'f2']);
+    expect(c.mutations[1].containsKey('fileIds'), isFalse);
+    expect(c.mutations[2].containsKey('fileIds'), isFalse);
+  });
+
+  test('logSessionText sends fileIds only when there are some', () async {
+    final _Caller c = _Caller();
+    await _client(c).logSessionText(sessionId: 's1', type: 'Run', text: '45 min', at: 5, fileIds: <String>['f1']);
+    await _client(c).logSessionText(sessionId: 's2', type: 'Run', text: '45 min', at: 5);
+    expect(c.mutations[0]['fileIds'], <String>['f1']);
+    expect(c.mutations[1].containsKey('fileIds'), isFalse);
+  });
+
   test('a saved program session carries programId, programWeek, programSlot and programKey', () async {
     final _Caller c = _Caller();
     await _client(c).saveSession(Session(

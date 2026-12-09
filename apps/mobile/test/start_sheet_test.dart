@@ -96,14 +96,15 @@ void main() {
     expect(find.text('Anything for today? (optional)'), findsNothing);
   });
 
-  testWidgets('step 2 types the note in the shared composer: text only, with the Start button', (WidgetTester t) async {
+  testWidgets('step 2 writes the note in the shared composer: text, voice, camera, "+", and the Start button', (WidgetTester t) async {
     await openHome(t);
     await openStart(t);
     await pickType(t, 'Gym');
     expect(find.byType(ComposerBar), findsOneWidget);
-    for (final String k in <String>['composer-plus', 'composer-camera', 'composer-send']) {
-      expect(find.byKey(ValueKey<String>(k)), findsNothing, reason: k); // the start request holds one text
+    for (final String k in <String>['composer-plus', 'composer-camera', 'composer-mic']) {
+      expect(find.byKey(ValueKey<String>(k)), findsOneWidget, reason: k);
     }
+    expect(find.byKey(const ValueKey<String>('composer-send')), findsNothing); // "Start" is the action
     expect(inSheet(find.text('Start')), findsOneWidget);
   });
 

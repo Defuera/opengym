@@ -175,12 +175,16 @@ class Outbox extends ChangeNotifier {
   /// An activity logged as one text (ADR-018). It queues the same write the
   /// server takes as `commands/sessions:logText`; the session itself is already
   /// in the local log, so it works offline and is read by the server once sent.
-  Future<void> logText(Session s) {
+  ///
+  /// [fileIds] are photos and files the person added; they are uploaded before
+  /// the text is queued (they need a connection) and go with the command.
+  Future<void> logText(Session s, {List<String> fileIds = const <String>[]}) {
     return _enqueue(OutboxOp.sessionLogText, <String, dynamic>{
       'id': s.id,
       'type': s.type,
       'text': s.note ?? '',
       'at': s.startedAt,
+      if (fileIds.isNotEmpty) 'fileIds': fileIds,
     });
   }
 

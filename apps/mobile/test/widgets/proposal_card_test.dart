@@ -26,6 +26,7 @@ Future<TextEditingController> _pump(
       body: SingleChildScrollView(
         child: ProposalCard(
           feedback: c,
+          feedbackInput: TextField(controller: c),
           reason: reason,
           explicit: explicit,
           busy: busy,

@@ -4,24 +4,23 @@ import '../app/deps.dart';
 import '../models.dart';
 import '../entry_category.dart';
 import '../data/outbox.dart' show ChatDelivery;
-import '../data/upload_item.dart';
-import '../stores/auto_send.dart';
+import '../stores/composer_controller.dart';
 import '../stores/coach_store.dart';
-import '../stores/voice_controller.dart';
 import '../theme.dart';
 import '../coach_action_text.dart';
 import '../log_draft_text.dart';
 import '../widgets/chat_bubble.dart';
 import '../widgets/coach_turn_parts.dart';
-import '../widgets/composer_bar.dart';
+import '../widgets/composer_options.dart';
 import '../widgets/log_draft_card.dart';
 import '../widgets/note_box.dart';
 import '../widgets/og_button.dart';
 import '../widgets/og_icon_button.dart';
 import '../widgets/saved_chips.dart';
 import '../widgets/text_sheet.dart';
-import 'attach_flow.dart';
 import 'chat_file_thumb.dart';
+import 'coach_composer_files.dart';
+import 'composer_field.dart';
 import 'chat_proposal.dart';
 import 'chat_threads_sheet.dart';
 import 'entry_screen.dart';
@@ -40,25 +39,17 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
-  final TextEditingController _text = TextEditingController();
-  final FocusNode _focus = FocusNode();
+  late final ComposerController _input = ComposerController(files: CoachComposerFiles(_coach));
+  TextEditingController get _text => _input.text;
+  FocusNode get _focus => _input.focus;
   String? _pickError;
   final Set<String> _deciding = <String>{};
-  late final VoiceController _voice;
-  late final AutoSend _auto = AutoSend(onFire: _send, cancelOn: <Listenable>[_text, _focus]);
 
   CoachStore get _coach => widget.deps.coach;
 
   @override
   void initState() {
     super.initState();
-    _voice = VoiceController(
-      recorder: widget.deps.voice,
-      transcribe: _coach.transcribeVoice,
-      onText: _putVoiceText,
-      onDiscard: _coach.discardVoice,
-      onStart: _auto.cancel,
-    );
     if (widget.autofocus) {
       WidgetsBinding.instance.addPostFrameCallback((Duration _) {
         if (mounted) {
@@ -68,37 +59,13 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  /// The text of a recording goes into the field (after a space when the field
-  /// holds text). A 2-second countdown starts (ADR-050); then it sends by itself
-  /// unless the person taps Edit.
-  void _putVoiceText(String heard) {
-    final String have = _text.text.trimRight();
-    final String joined = have.isEmpty ? heard : '$have $heard';
-    _text.value = TextEditingValue(
-      text: joined,
-      selection: TextSelection.collapsed(offset: joined.length),
-    );
-    _auto.start();
-  }
-
-  /// Edit: the countdown stops, the field takes focus and the keyboard opens, cursor at the end.
-  void _edit() {
-    _auto.cancel();
-    _text.selection = TextSelection.collapsed(offset: _text.text.length);
-    _focus.requestFocus();
-  }
-
   @override
   void dispose() {
-    _auto.dispose();
-    _voice.dispose();
-    _text.dispose();
-    _focus.dispose();
+    _input.dispose();
     super.dispose();
   }
 
   Future<void> _send() async {
-    _auto.cancel();
     final String text = _text.text;
     _text.clear();
     // Accepted at once, whatever the link says (ADR-037): it shows in the thread and goes out in the background.
@@ -108,32 +75,6 @@ class _ChatScreenState extends State<ChatScreen> {
     }
     if (mounted) {
       _focus.requestFocus(); // sending keeps the keyboard open
-    }
-  }
-
-  /// Hands a pick to the next message. A pick over the limit is dropped and a quiet line says so.
-  void _addPicked(UploadItem item) {
-    _auto.cancel();
-    if (!_coach.addAttachment(item)) {
-      _pickError = 'A message holds up to $messageMaxFiles files.';
-    }
-  }
-
-  Future<void> _attach() async {
-    _auto.cancel();
-    _pickError = null; // [_addPicked] sets it again when a pick did not fit
-    final String? error = await runAttachFlow(context, widget.deps.pickers, _addPicked, includeCamera: false);
-    if (mounted) {
-      setState(() => _pickError = error ?? _pickError);
-    }
-  }
-
-  Future<void> _camera() async {
-    _auto.cancel();
-    _pickError = null;
-    final String? error = await runCameraFlow(widget.deps.pickers, _addPicked);
-    if (mounted) {
-      setState(() => _pickError = error ?? _pickError);
     }
   }
 
@@ -337,7 +278,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge(<Listenable>[_coach, widget.deps.connection, _voice, widget.deps.store, widget.deps.places]),
+      listenable: Listenable.merge(<Listenable>[_coach, widget.deps.connection, widget.deps.store, widget.deps.places]),
       builder: (BuildContext context, Widget? child) {
         final CoachStore c = _coach;
         // A send problem is shown with its retry action, not twice.
@@ -424,38 +365,17 @@ class _ChatScreenState extends State<ChatScreen> {
                           ),
                   ),
                 ),
-                // Only the composer rebuilds on a countdown tick, not the thread.
-                ListenableBuilder(
-                  listenable: _auto,
-                  builder: (BuildContext _, Widget? __) => ComposerBar(
-                  hint: c.composerHint ?? 'Message',
-                  controller: _text,
-                  focusNode: _focus,
+                // The shared composer: voice, camera, "+", and the send countdown (ADR-050). It rebuilds alone.
+                ComposerField(
+                  deps: widget.deps,
+                  controller: _input,
+                  options: ComposerOptions.chat(maxFiles: messageMaxFiles, hint: c.composerHint ?? 'Message'),
                   // Never off for the link, a loading thread or a coach reply (ADR-037): typing and sending always work.
                   quietNote: widget.deps.connection.connected
                       ? null
                       : 'Offline. Messages are sent when the connection is back.',
-                  attachments: stripItems(c.attachments),
-                  onRemoveAttachment: (int i) {
-                    _auto.cancel();
-                    c.removeAttachment(i);
-                  },
-                  onAttach: _attach,
-                  onCamera: _camera,
+                  onError: (String? e) => setState(() => _pickError = e),
                   onSend: _send,
-                  onMic: _voice.transcribing ? null : _voice.start, // the one real block: a recording is being read
-                  recording: _voice.recording,
-                  recordSeconds: _voice.seconds,
-                  recordLevels: _voice.levels,
-                  onCancelRecording: _voice.cancel,
-                  onStopRecording: _voice.stopAndTranscribe,
-                  transcribing: _voice.transcribing,
-                  voiceNote: _voice.note,
-                  onRetryVoice: _voice.canRetry ? _voice.retry : null,
-                  onDiscardVoice: (_voice.canRetry || _voice.transcribing) ? _voice.cancel : null,
-                  countdown: _auto.progress,
-                  onEdit: _edit,
-                  ),
                 ),
               ],
             ),

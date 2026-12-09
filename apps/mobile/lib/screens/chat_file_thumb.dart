@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -15,7 +16,7 @@ ImageProvider? imageForUpload(UploadItem u) {
     return null;
   }
   final List<int>? b = u.bytes;
-  return b != null ? MemoryImage(b as dynamic) : FileImage(File(u.path));
+  return b != null ? MemoryImage(b is Uint8List ? b : Uint8List.fromList(b)) : FileImage(File(u.path));
 }
 
 /// One sent file inside a message bubble: a thumbnail for a photo, a chip for

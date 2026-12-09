@@ -70,7 +70,7 @@ Future<AppDeps> testDeps(
   );
   // As compose wires it: an activity logged as one text goes to the outbox.
   store.onSessionPlaceChanged = (String id, String? placeId) => unawaited(outbox.setSessionPlace(id, placeId));
-  store.onTextLogged = (String id) => unawaited(outbox.logText(store.sessionById(id)!));
+  store.onTextLogged = (String id) => unawaited(outbox.logText(store.sessionById(id)!, fileIds: store.takeLogFiles(id)));
   final AboutRepository aboutRepo = InMemoryAboutRepository();
   final TrackerSource trackerSource = tracker ?? FakeTrackerSource();
   final TrackerSettings trackerSettings = TrackerSettings(InMemoryTrackerPrefs());

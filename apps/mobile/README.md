@@ -110,6 +110,18 @@ order, when the connection is back. The first message of a new chat makes the
 thread. Import needs a connection. A file upload asks the server for an upload
 URL, POSTs the bytes to it and registers the file.
 
+One input for free words (ADR-043 addendum, 2026-12-09). `ComposerBar` (`lib/widgets/composer_bar.dart`)
+is the look; `ComposerOptions` (`lib/widgets/composer_options.dart`) says which parts a use has (voice, camera,
+"+", images only, send button, countdown, limits). `ComposerField` (`lib/screens/composer_field.dart`) is the one
+connected wrapper: it wires the recorder (`VoiceController`), the pickers and the strip once, and a
+`ComposerController` (`lib/stores/composer_controller.dart`) holds the text, the focus and the files and uploads
+them (`uploadAll`). A screen never makes its own recorder or picker code. It is used by the chat, the comment
+sheet, the note edit form, the Start note and "Other", the log-by-text form, the session note and the limit rule.
+Where a screen has its own button ("Start", "Log"), the options have no send button and no countdown: the
+transcript only lands in the field. The gallery shows each configuration ("Composer configurations", "Composer
+knobs"). The files of a Start request and of a log text are uploaded first (they need a connection) and their ids
+go as `fileIds` on `commands/start:request` and `commands/sessions:logText`.
+
 Voice in the composer (chat, comment sheet): a recording
 becomes text in the field (ADR-034). A 2-second countdown then starts (ADR-050,
 `lib/stores/auto_send.dart`): one button in the send place shows a spinner while

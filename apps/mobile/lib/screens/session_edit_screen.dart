@@ -10,11 +10,14 @@ import '../session_text.dart';
 import '../theme.dart';
 import '../widgets/choice_sheet.dart';
 import '../widgets/cta_button.dart';
+import '../stores/composer_controller.dart';
+import '../widgets/composer_options.dart';
 import '../widgets/exercise_picker.dart';
 import '../widgets/labeled_field.dart';
 import '../widgets/note_box.dart';
 import '../widgets/og_button.dart';
 import '../widgets/og_icon_button.dart';
+import 'composer_field.dart';
 import 'session_edit_parts.dart';
 
 /// Corrects a finished session: same id, saved through the store, so the
@@ -42,6 +45,7 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
   late final int _span = (_orig.endedAt ?? _orig.startedAt) - _orig.startedAt;
   late final TextEditingController _focus = TextEditingController(text: _orig.focus ?? '');
   late final TextEditingController _note = TextEditingController(text: _orig.note ?? '');
+  late final ComposerController _noteInput = ComposerController(text: _note);
   late final TextEditingController _minutes = TextEditingController(text: _origMinutes()?.toString() ?? '');
   late final TextEditingController _km =
       TextEditingController(text: _orig.distanceKm == null ? '' : fmtKg(_orig.distanceKm!));
@@ -61,7 +65,17 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
   bool get _minBad => _minutes.text.trim().isNotEmpty && _min == null;
 
   @override
+  void initState() {
+    super.initState();
+    _note.addListener(_noteChanged);
+  }
+
+  void _noteChanged() => setState(() {});
+
+  @override
   void dispose() {
+    _note.removeListener(_noteChanged);
+    _noteInput.dispose();
     _focus.dispose();
     _note.dispose();
     _minutes.dispose();
@@ -303,15 +317,17 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
                       ),
                     ],
                     const SizedBox(height: 18),
-                    LabeledField(
-                      label: 'Note (optional)',
-                      controller: _note,
-                      minLines: 2,
-                      maxLines: 6,
-                      autocorrect: true,
-                      keyboardType: TextInputType.multiline,
-                      onChanged: (String _) => setState(() {}),
-                      key: const ValueKey<String>('edit-note'),
+                    Text('Note (optional)', style: OG.muted(size: 14, weight: FontWeight.w600)),
+                    const SizedBox(height: 6),
+                    // Text and voice. A session has no list of files, so photos and files are off here (ADR-043, addendum 2026-12-09).
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: ComposerField(
+                        key: const ValueKey<String>('edit-note'),
+                        deps: widget.deps,
+                        controller: _noteInput,
+                        options: const ComposerOptions.textAndVoice(maxLines: 6),
+                      ),
                     ),
                   ],
                 ),

@@ -21,6 +21,8 @@ class ComposerBar extends StatelessWidget {
     this.onAttach,
     this.showText = true,
     this.maxLength,
+    this.minLines = 1,
+    this.maxLines = 5,
     this.attachments = const <StripItem>[],
     this.onRemoveAttachment,
     this.sending = false,
@@ -55,6 +57,10 @@ class ComposerBar extends StatelessWidget {
 
   /// The most characters the field takes (no counter shows). Null: no limit.
   final int? maxLength;
+
+  /// The field grows from [minLines] to [maxLines] lines.
+  final int minLines;
+  final int maxLines;
 
   /// False: no text field. Only for a screen whose input has no text (the import of files).
   final bool showText;
@@ -186,8 +192,8 @@ class ComposerBar extends StatelessWidget {
                   controller: controller,
                   focusNode: focusNode,
                   enabled: !off,
-                  minLines: 1,
-                  maxLines: 5,
+                  minLines: minLines,
+                  maxLines: maxLines,
                   maxLength: maxLength,
                   maxLengthEnforcement: MaxLengthEnforcement.enforced,
                   textCapitalization: TextCapitalization.sentences,

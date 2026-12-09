@@ -203,6 +203,7 @@ class SwitchableConvexClient implements ConvexClient {
     String? feedback,
     String? previousRequestId,
     List<Map<String, dynamic>>? previousPlan,
+    List<String>? fileIds,
   }) {
     final ConvexClient? c = _inner;
     if (c == null) {
@@ -215,6 +216,7 @@ class SwitchableConvexClient implements ConvexClient {
       feedback: feedback,
       previousRequestId: previousRequestId,
       previousPlan: previousPlan,
+      fileIds: fileIds,
     );
   }
 
@@ -226,6 +228,7 @@ class SwitchableConvexClient implements ConvexClient {
     String? feedback,
     String? previousRequestId,
     List<Map<String, dynamic>>? previousPlan,
+    List<String>? fileIds,
   }) =>
       _call((ConvexClient c) => c.requestStart(
             requestId: requestId,
@@ -234,6 +237,7 @@ class SwitchableConvexClient implements ConvexClient {
             feedback: feedback,
             previousRequestId: previousRequestId,
             previousPlan: previousPlan,
+            fileIds: fileIds,
           ));
 
   @override
@@ -355,8 +359,9 @@ class SwitchableConvexClient implements ConvexClient {
     required String type,
     required String text,
     required int at,
+    List<String>? fileIds,
   }) =>
-      _call((ConvexClient c) => c.logSessionText(sessionId: sessionId, type: type, text: text, at: at));
+      _call((ConvexClient c) => c.logSessionText(sessionId: sessionId, type: type, text: text, at: at, fileIds: fileIds));
 
   @override
   Future<void> removeSession(String sessionId) =>

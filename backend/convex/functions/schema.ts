@@ -446,6 +446,8 @@ export default defineSchema({
     // Feedback on a proposed session (1..300 each, at most 5, oldest first) and the plan it was given on. Set only by a rebuild request.
     feedback: v.optional(v.array(v.string())),
     previousPlan: v.optional(previousPlan),
+    // The person's own files that went with the request (photos, documents), at most 10 (ADR-043 addendum 2026-12-09).
+    fileIds: v.optional(v.array(v.string())),
     // On a rebuild: the place of the proposal the person saw (ADR-035). A rebuild keeps it unless the feedback names another place.
     previousPlaceId: v.optional(v.string()),
     // Legacy fields of the removed "today" mode. Old rows may hold them, so they stay optional and are never written or read now.

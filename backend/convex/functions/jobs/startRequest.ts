@@ -18,6 +18,7 @@ import { lastPlaceIdFor } from "../model/places";
 import { startDraft } from "../lib/validators";
 import { buildSessionJob } from "../model/ai/jobs/buildSession";
 import { buildStartInput } from "../model/startInput";
+import { loadRequestFiles, requestFileDocs } from "../lib/requestFiles";
 import { checkedStartProposal, pickPlace, startOutcome } from "../model/startSave";
 
 /**
@@ -40,7 +41,7 @@ export const input = internalQuery({
       { name: doc.name, text: doc.text, feedback: doc.feedback, previousPlan: doc.previousPlan, previousPlaceId: doc.previousPlaceId },
       { sessions: await allSessions(ctx, userId), goals: await allGoals(ctx, userId), context: await allContext(ctx, userId), limits: await limitsForAi(ctx, userId), places: await allPlaces(ctx, userId), entries: await coachEntries(ctx, userId, now), tracker: await coachTracker(ctx, userId, now, tz), programs: await liveProgramDocs(ctx, userId), known: await knownExercises(ctx, userId), now, timeZone: tz, afterSession: await afterSession(ctx, userId, await liveSessionDocs(ctx, userId, { order: "asc", after: now - AFTER_SESSION_DAYS * 86_400_000 }), now, tz) },
     );
-    return { ...built, entryImages: await entryImageFiles(ctx, userId, now) };
+    return { ...built, entryImages: await entryImageFiles(ctx, userId, now), requestFiles: await requestFileDocs(ctx, userId, doc.fileIds) };
   },
 });
 
@@ -97,8 +98,12 @@ export const build = internalAction({
       const input = await ctx.runQuery(internal.jobs.startRequest.input, { userId, requestId });
       if (!input) return;
       // Photos of the entries of the last day go with the request when the provider takes images.
-      const images = input.entryImages.length > 0 ? await loadEntryImages(ctx, input.entryImages, !!(await providerFor(ctx, userId))?.supportsImages) : [];
-      const r = await runAiJob(ctx, userId, buildSessionJob, { ...input.job, ...(images.length > 0 ? { images } : {}) }, { timeoutMs: BUDGET_MS, attemptMs: ATTEMPT_MS });
+      const supportsImages = input.entryImages.length > 0 || input.requestFiles.length > 0 ? !!(await providerFor(ctx, userId))?.supportsImages : false;
+      const entryImages = input.entryImages.length > 0 ? await loadEntryImages(ctx, input.entryImages, supportsImages) : [];
+      // The files the person sent with this request (ADR-043 addendum 2026-12-09): images when the provider takes them, the text of documents.
+      const sent = input.requestFiles.length > 0 ? await loadRequestFiles(ctx, input.requestFiles, supportsImages) : { images: [], attachedFiles: [] };
+      const images = [...sent.images, ...entryImages];
+      const r = await runAiJob(ctx, userId, buildSessionJob, { ...input.job, ...(images.length > 0 ? { images } : {}), ...(sent.attachedFiles.length > 0 ? { attachedFiles: sent.attachedFiles } : {}) }, { timeoutMs: BUDGET_MS, attemptMs: ATTEMPT_MS });
       // No plan is made by code (ADR-046): without the coach's answer the request fails and the app says so.
       const out = startOutcome(r);
       if (out.failed) {

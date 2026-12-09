@@ -4,6 +4,7 @@ import { internalMutation, mutation } from "../_generated/server";
 import { requireUser } from "../lib/auth";
 import { sessionBySessionId, sessionRowBySessionId, stableJson, withoutSystemFields } from "../lib/db";
 import { markFactsChanged, scheduleReview } from "../lib/factsChanged";
+import { checkedRequestFileIds } from "../lib/requestFiles";
 import { parseOrThrow } from "../lib/validate";
 import { LogTextInputSchema, SessionSchema } from "../model/schema";
 import { GYM_TYPE } from "../model/schema/common";
@@ -53,14 +54,15 @@ export const save = mutation({
  * Logs an activity as one text (ADR-018). Idempotent by sessionId: the same id again changes nothing and schedules nothing.
  * The session is stored at once as a fact with what the user gave: the activity name `type`, the time `at`, no exercises and
  * the `text` word for word in `note`, with `parse: "pending"`. The parse_log job then fills the structure of THAT session
- * (minutes, distance, focus, the day, exercises); nothing waits for it. The review is scheduled when the job has written.
+ * (minutes, distance, focus, the day, exercises); nothing waits for it. `fileIds` (optional, at most 10 of the person's own files, ADR-043 addendum 2026-12-09) go to the parse_log job with the text; they are not stored on the session. The review is scheduled when the job has written.
  */
 export const logText = mutation({
-  args: { token: v.string(), sessionId: v.string(), type: v.string(), text: v.string(), at: v.number() },
-  handler: async (ctx, { token, sessionId, ...input }) => {
+  args: { token: v.string(), sessionId: v.string(), type: v.string(), text: v.string(), at: v.number(), fileIds: v.optional(v.array(v.string())) },
+  handler: async (ctx, { token, sessionId, fileIds, ...input }) => {
     const userId = await requireUser(ctx, token);
     if (!sessionId || sessionId.length > 100) throw new ConvexError("sessionId: must be 1 to 100 characters");
     const valid = parseOrThrow(LogTextInputSchema, input, "log");
+    const files = await checkedRequestFileIds(ctx, userId, fileIds);
     if (await sessionRowBySessionId(ctx, userId, sessionId)) return sessionId; // resend, or marked as deleted (ADR-020): a late resend must not bring it back
     await ctx.db.insert("sessions", {
       userId,
@@ -75,7 +77,7 @@ export const logText = mutation({
       parse: "pending",
     });
     await markFactsChanged(ctx, userId);
-    await ctx.scheduler.runAfter(0, internal.jobs.parseLog.run, { userId, sessionId, text: valid.text });
+    await ctx.scheduler.runAfter(0, internal.jobs.parseLog.run, { userId, sessionId, text: valid.text, ...(files ? { fileIds: files } : {}) });
     return sessionId;
   },
 });

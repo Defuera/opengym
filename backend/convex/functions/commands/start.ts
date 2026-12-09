@@ -4,6 +4,7 @@ import { mutation } from "../_generated/server";
 import { requireUser } from "../lib/auth";
 import { START_FEEDBACK_MAX, START_REQUEST_MAX_NAME, START_REQUEST_MAX_TEXT, START_REQUEST_PURGE_BATCH, START_REQUEST_TTL_MS } from "../lib/constants";
 import { startRequestById } from "../lib/db";
+import { checkedRequestFileIds, MAX_REQUEST_FILES } from "../lib/requestFiles";
 import { compactPlan, feedbackChain } from "../lib/startFeedback";
 import { previousPlan as previousPlanShape } from "../lib/validators";
 
@@ -26,6 +27,7 @@ import { previousPlan as previousPlanShape } from "../lib/validators";
  * the row gets `name`, `feedback: [feedback]` and `previousPlan`, and the job works as for any rebuild. A `text` given here is kept as the
  * note for today (cut to the text limit): the app sends the note of the first request when its own plan replaced a late answer. Exactly one of
  * `previousRequestId` and `previousPlan` goes with `feedback`.
+ * `fileIds` (optional, ADR-043 addendum 2026-12-09): at most 10 of the person's own files (photos, documents; no voice recordings). Each must exist for this user, else the call throws. They are stored on the request and go to the build_session job with the images and file texts. A rebuild keeps the files of the request it rebuilds and adds the new ones.
  * Returns the requestId.
  */
 export const request = mutation({
@@ -37,8 +39,9 @@ export const request = mutation({
     feedback: v.optional(v.string()),
     previousRequestId: v.optional(v.string()),
     previousPlan: v.optional(previousPlanShape),
+    fileIds: v.optional(v.array(v.string())),
   },
-  handler: async (ctx, { token, requestId, text, name, feedback, previousRequestId, previousPlan: givenPlan }): Promise<string> => {
+  handler: async (ctx, { token, requestId, text, name, feedback, previousRequestId, previousPlan: givenPlan, fileIds }): Promise<string> => {
     const userId = await requireUser(ctx, token);
     const id = requestId.trim();
     if (id.length < 1 || id.length > 100) throw new Error("requestId must be 1..100 characters");
@@ -60,6 +63,7 @@ export const request = mutation({
     // Text is optional only when a name is given. An empty text next to a name means "no wish".
     if (!rebuild && text !== undefined && clean!.length > START_REQUEST_MAX_TEXT) throw new Error(`text must be 1..${START_REQUEST_MAX_TEXT} characters`);
     if (!rebuild && cleanName === undefined && (clean === undefined || clean.length < 1)) throw new Error(`text must be 1..${START_REQUEST_MAX_TEXT} characters (or give a name)`);
+    const given = await checkedRequestFileIds(ctx, userId, fileIds);
     const now = Date.now();
     const old = await ctx.db.query("startRequests").withIndex("by_user_and_createdAt", (q) => q.eq("userId", userId).lt("createdAt", now - START_REQUEST_TTL_MS)).take(START_REQUEST_PURGE_BATCH);
     for (const d of old) await ctx.db.delete(d._id);
@@ -67,10 +71,13 @@ export const request = mutation({
     const prev = prevId !== undefined ? await startRequestById(ctx, userId, prevId) : null;
     if (prevId !== undefined && !prev) throw new Error("previous request not found (it may be older than a day)");
     const plan = compactPlan(prev?.proposal?.plan);
+    // A rebuild keeps the files of the request it rebuilds and adds the new ones (at most MAX_REQUEST_FILES, the newest kept).
+    const files = [...new Set([...(prev?.fileIds ?? []), ...(given ?? [])])].slice(-MAX_REQUEST_FILES);
     await ctx.db.insert("startRequests", {
       userId,
       requestId: id,
       ...(givenPlan ? { name: planName!, ...(clean ? { text: clean.slice(0, START_REQUEST_MAX_TEXT) } : {}), feedback: [cleanFeedback!], previousPlan: givenPlan } : prev ? { ...(prev.text ? { text: prev.text } : {}), ...(prev.name ? { name: prev.name } : {}), feedback: feedbackChain(prev.feedback, cleanFeedback!), ...(plan ? { previousPlan: plan } : {}), ...(prev.proposal?.place ? { previousPlaceId: prev.proposal.place.placeId } : {}) } : { ...(clean ? { text: clean } : {}), ...(cleanName ? { name: cleanName } : {}) }),
+      ...(files.length > 0 ? { fileIds: files } : {}),
       status: "pending",
       createdAt: now,
     });

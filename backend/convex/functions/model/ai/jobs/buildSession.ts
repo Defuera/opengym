@@ -29,6 +29,8 @@ export interface BuildSessionInput {
   /** How long and how big the sessions of this person usually are at this time of the week (ADR-042). Absent when the log holds too few. */
   picture: ReturnType<typeof coachPicture>;
   limits: LimitForAi[];
+  /** The text of the files the person sent with the request (not images), cut by the loader. */
+  attachedFiles?: { name: string; text: string }[];
   /** Photos of the log entries of the last day. Sent only when the provider takes images. */
   images?: ImageInput[];
 }
@@ -77,7 +79,7 @@ export const buildSessionJob: JobDef<BuildSessionInput, StartProposal> = {
   },
   build: (i) => ({
     system: `JOB: build_session\n\n${ROLE}\n\n${JSON_ONLY}\n${SHAPE}`,
-    messages: [{ role: "user", content: `Build today's session.\n\nINPUT_JSON:\n${JSON.stringify({ activity: i.name, ...(i.request !== undefined ? { request: i.request } : {}), noteForToday: i.note || null, ...(i.currentPlace ? { currentPlace: i.currentPlace } : {}), ...(i.placesTheCoachKnows ? { placesTheCoachKnows: i.placesTheCoachKnows } : {}), ...(i.programsThePersonFollows ? { programsThePersonFollows: i.programsThePersonFollows } : {}), ...(i.fociTheUserUses && i.fociTheUserUses.length > 0 ? { fociTheUserUses: i.fociTheUserUses } : {}), ...(i.feedbackFromThePerson ? { ...(i.previousPlan ? { previousPlan: i.previousPlan } : {}), feedbackFromThePerson: i.feedbackFromThePerson } : {}), ...i.picture })}` }],
+    messages: [{ role: "user", content: `Build today's session.\n\nINPUT_JSON:\n${JSON.stringify({ activity: i.name, ...(i.request !== undefined ? { request: i.request } : {}), noteForToday: i.note || null, ...(i.currentPlace ? { currentPlace: i.currentPlace } : {}), ...(i.placesTheCoachKnows ? { placesTheCoachKnows: i.placesTheCoachKnows } : {}), ...(i.programsThePersonFollows ? { programsThePersonFollows: i.programsThePersonFollows } : {}), ...(i.fociTheUserUses && i.fociTheUserUses.length > 0 ? { fociTheUserUses: i.fociTheUserUses } : {}), ...(i.attachedFiles && i.attachedFiles.length > 0 ? { filesFromThePerson: i.attachedFiles } : {}), ...(i.feedbackFromThePerson ? { ...(i.previousPlan ? { previousPlan: i.previousPlan } : {}), feedbackFromThePerson: i.feedbackFromThePerson } : {}), ...i.picture })}` }],
     images: i.images,
   }),
   fallback: (i) => ({ kind: "gym", type: i.name ?? nameFromText(i.request ?? ""), plan: { rationale: "Empty session. Add what you do.", exercises: [] } }),

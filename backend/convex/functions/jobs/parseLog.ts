@@ -1,7 +1,8 @@
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import { internalAction, internalMutation, internalQuery } from "../_generated/server";
-import { runAiJob } from "../lib/ai";
+import { providerFor, runAiJob } from "../lib/ai";
+import { loadRequestFiles, requestFileDocs } from "../lib/requestFiles";
 import { userTimezone } from "../lib/timezoneDb";
 import { allSessions, sessionBySessionId, withoutSystemFields } from "../lib/db";
 import { markFactsChanged, scheduleReview } from "../lib/factsChanged";
@@ -19,11 +20,11 @@ const BUDGET_MS = 25_000;
  * any more (the stored note is no longer the text this job was started for).
  */
 export const input = internalQuery({
-  args: { userId: v.string(), sessionId: v.string(), text: v.string() },
-  handler: async (ctx, { userId, sessionId, text }) => {
+  args: { userId: v.string(), sessionId: v.string(), text: v.string(), fileIds: v.optional(v.array(v.string())) },
+  handler: async (ctx, { userId, sessionId, text, fileIds }) => {
     const doc = await sessionBySessionId(ctx, userId, sessionId);
     if (!doc || doc.parse !== "pending" || doc.note !== text) return null;
-    return buildParseLogInput(await allSessions(ctx, userId), doc, text, Date.now(), await userTimezone(ctx, userId));
+    return { ...buildParseLogInput(await allSessions(ctx, userId), doc, text, Date.now(), await userTimezone(ctx, userId)), files: await requestFileDocs(ctx, userId, fileIds) };
   },
 });
 
@@ -71,12 +72,14 @@ export const save = internalMutation({
  * AI did not answer and the fallback read nothing. An unexpected error also ends in "failed", so the app never waits for ever.
  */
 export const run = internalAction({
-  args: { userId: v.string(), sessionId: v.string(), text: v.string() },
-  handler: async (ctx, { userId, sessionId, text }): Promise<void> => {
+  args: { userId: v.string(), sessionId: v.string(), text: v.string(), fileIds: v.optional(v.array(v.string())) },
+  handler: async (ctx, { userId, sessionId, text, fileIds }): Promise<void> => {
     try {
-      const i = await ctx.runQuery(internal.jobs.parseLog.input, { userId, sessionId, text });
+      const i = await ctx.runQuery(internal.jobs.parseLog.input, { userId, sessionId, text, ...(fileIds ? { fileIds } : {}) });
       if (!i) return;
-      const r = await runAiJob(ctx, userId, parseLogJob, i.job, { timeoutMs: BUDGET_MS });
+      // The files the person sent with the text (ADR-043 addendum 2026-12-09): photos when the provider takes them, the text of documents.
+      const sent = i.files.length > 0 ? await loadRequestFiles(ctx, i.files, !!(await providerFor(ctx, userId))?.supportsImages) : { images: [], attachedFiles: [] };
+      const r = await runAiJob(ctx, userId, parseLogJob, { ...i.job, ...(sent.images.length > 0 ? { images: sent.images } : {}), ...(sent.attachedFiles.length > 0 ? { attachedFiles: sent.attachedFiles } : {}) }, { timeoutMs: BUDGET_MS });
       const usual = new Map(i.usual.map((e) => [activityKey(e.name), e as Exercise]));
       const found = structureOf(r.value, usual, i.at, i.now, i.timeZone);
       await ctx.runMutation(internal.jobs.parseLog.save, { userId, sessionId, text, parse: r.path === "ai" || Object.keys(found).length > 0 ? "done" : "failed", ...found });

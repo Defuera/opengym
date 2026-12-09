@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ImageInput } from "../provider";
 import type { JobDef } from "../runJob";
 import { dataPrompt, systemPrompt } from "../promptRules";
 import { type Exercise, type Session, isTimeExercise } from "../../schema";
@@ -29,6 +30,10 @@ export interface ParseLogInput {
   today: string;
   /** Every exercise of the log with its last sets, most recent first. */
   exercisesTheUserKnows: KnownExercise[];
+  /** Photos the person sent with the text. Only when the provider takes images. */
+  images?: ImageInput[];
+  /** The text of the other files the person sent with the text. */
+  attachedFiles?: { name: string; text: string }[];
 }
 
 const opt = <T extends z.ZodType>(s: T) => s.nullish().transform((v) => v ?? undefined);
@@ -228,7 +233,8 @@ export const parseLogJob: JobDef<ParseLogInput, ParsedLog> = {
   output: ParsedLogSchema as unknown as z.ZodType<ParsedLog>,
   build: (i) => ({
     system: systemPrompt("parse_log", ROLE, SHAPE),
-    messages: [{ role: "user", content: dataPrompt("Read this log.", { activity: i.activity, text: i.text, today: i.today, exercisesTheUserKnows: i.exercisesTheUserKnows }) }],
+    messages: [{ role: "user", content: dataPrompt("Read this log.", { activity: i.activity, text: i.text, today: i.today, exercisesTheUserKnows: i.exercisesTheUserKnows, ...(i.attachedFiles && i.attachedFiles.length > 0 ? { filesFromThePerson: i.attachedFiles } : {}) }) }],
+    ...(i.images && i.images.length > 0 ? { images: i.images } : {}),
   }),
   fallback: (i) => parseLogFallback(i.text),
 };

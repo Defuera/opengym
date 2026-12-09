@@ -18,7 +18,7 @@ void main() {
     expect(flatAbs(exercise: const LibraryExercise(exerciseId: 'x', name: 'X')).needsInput, isTrue);
   });
 
-  testWidgets('the session cards and the panel title show the badge for an exercise the coach cannot describe only', (WidgetTester t) async {
+  testWidgets('the session cards and the panel title never show the badge', (WidgetTester t) async {
     tallPhone(t);
     final FakeConvexClient fake = FakeConvexClient();
     fake.myExercises.set(<MyExercise>[
@@ -36,13 +36,13 @@ void main() {
     await t.pumpWidget(MaterialApp(home: SessionScreen(store: d.store, deps: d)));
     await t.pump();
     await t.pump(const Duration(milliseconds: 300));
-    // Cards: only Curl has the badge. The panel shows Flat abs (no badge).
-    expect(find.byKey(_k('needs-input-badge')), findsNothing); // a mark only: no tap area
-    expect(find.byKey(_k('needs-input-mark')), findsOneWidget);
+    // Curl needs input, yet no card and no panel title shows the badge.
+    expect(find.byKey(_k('needs-input-badge')), findsNothing);
+    expect(find.byKey(_k('needs-input-mark')), findsNothing);
     d.store.pickExercise(1);
     await t.pump();
     await t.pump(const Duration(milliseconds: 300));
-    expect(find.byKey(_k('needs-input-mark')), findsNWidgets(2)); // card and panel title
+    expect(find.byKey(_k('needs-input-mark')), findsNothing);
     await t.pumpWidget(const SizedBox.shrink());
   });
 }

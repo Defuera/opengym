@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
-import 'needs_input_badge.dart';
 
 /// The big card: title, optional hint, [pinned] widgets, then the children.
 /// It has its own natural height and does not scroll: put it in a scroll view
@@ -14,7 +13,6 @@ class ExercisePanel extends StatelessWidget {
     this.hint,
     this.pinned = const <Widget>[],
     this.trailing,
-    this.needsInput = false,
   });
 
   final String name;
@@ -25,20 +23,18 @@ class ExercisePanel extends StatelessWidget {
   /// A small widget at the right of the title (a picture). Null: none.
   final Widget? trailing;
 
-  /// The coach has no description of it: an orange "!" shows after the name.
-  final bool needsInput;
 
   @override
   Widget build(BuildContext context) {
     final String? h = hint;
     final List<Widget> body = <Widget>[
       if (trailing == null)
-        NameWithBadge(name: name, show: needsInput, style: OG.display(28))
+        Text(name, style: OG.display(28))
       else
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Expanded(child: NameWithBadge(name: name, show: needsInput, style: OG.display(28))),
+            Expanded(child: Text(name, style: OG.display(28))),
             const SizedBox(width: 12),
             trailing!,
           ],

@@ -55,7 +55,6 @@ class ExerciseStrip extends StatelessWidget {
         key: ValueKey<String>(e.id),
         name: e.name,
         progressLabel: '$done / ${e.sets.length}',
-        needsInput: exercises?.needsInput(e.name) ?? false,
         state: i == store.curEx ? ItemState.current : (fin ? ItemState.finished : ItemState.idle),
         onTap: () => store.pickExercise(i),
         onDiscard: () async {
@@ -197,7 +196,6 @@ class _SessionPanelState extends State<SessionPanel> {
     }
     return ExercisePanel(
       name: ex.name,
-      needsInput: d?.exercises.needsInput(ex.name) ?? false,
       hint: _hint(ex),
       trailing: image == null ? null : _ArtThumb(name: ex.name, image: image, deps: d),
       children: <Widget>[

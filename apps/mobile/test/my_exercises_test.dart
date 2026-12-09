@@ -130,10 +130,10 @@ void main() {
   });
 
   group('needs input', () {
-    testWidgets('the orange badge shows after the name of an exercise the coach cannot describe, and only there', (WidgetTester t) async {
+    testWidgets('the orange badge is not in the rows (it shows on the exercise sheet only)', (WidgetTester t) async {
       await _open(t, items: _list());
       Finder badge(String id) => find.descendant(of: find.byKey(_k('my-exercise-$id')), matching: find.byKey(_k('needs-input-mark')));
-      expect(badge('ux:abs'), findsOneWidget);
+      expect(badge('ux:abs'), findsNothing);
       expect(badge('ux:flat abs'), findsNothing);
       expect(badge('ux:leg press'), findsNothing);
     });

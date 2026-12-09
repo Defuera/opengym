@@ -4,7 +4,7 @@ import { api } from "../functions/_generated/api";
 import { EXERCISE_ART_DAILY_MAX } from "../functions/lib/constants";
 import sources from "../functions/model/data/exerciseSources.json";
 import { type SourceExercise, artKey, artPrompt, shortlist } from "../functions/model/exerciseArt";
-import { TOKEN, setup, settle, stubOpenAi, type T } from "./helpers";
+import { TOKEN, setup, settle, startLegacyArt, stubOpenAi, type T } from "./helpers";
 
 const EX = sources.exercises as SourceExercise[];
 const DAY = 86_400_000;
@@ -59,13 +59,16 @@ describe("artPrompt", () => {
 });
 
 describe("commands/exerciseArt:request", () => {
-  it("is idempotent and starts one row per key", async () => {
+  it("asks for no picture of an exercise with no description: it asks the coach to describe it, once", async () => {
     await request(["Leg press", " leg  PRESS "]);
     await request(["Leg press"]);
-    expect(await rows()).toHaveLength(1);
-    expect(await rows()).toMatchObject([{ key: "leg press", name: "Leg press", status: "pending" }]);
-    expect(await get(["Leg press", "Squat"])).toEqual([{ name: "Leg press", status: "pending", url: null }, { name: "Squat", status: "none", url: null }]);
-    await settle(t);
+    expect(await rows()).toHaveLength(0);
+    expect(await get(["Leg press", "Squat"])).toEqual([{ name: "Leg press", status: "none", url: null }, { name: "Squat", status: "none", url: null }]);
+    const ux = await t.run((c) => c.db.query("userExercises").collect());
+    expect(ux).toHaveLength(1);
+    expect(ux[0]!.describeAskedAt).toBeDefined();
+    await settle(t); // AI is off: the description is not made, so still no picture
+    expect(await rows()).toHaveLength(0);
   });
 
   it("validates the names", async () => {
@@ -78,15 +81,18 @@ describe("commands/exerciseArt:request", () => {
     await expect(get(Array.from({ length: 31 }, (_, i) => `e${i}`))).rejects.toThrow(/30/);
   });
 
-  it("respects the daily cap and skips the rest silently", async () => {
-    for (let i = 0; i < 4; i++) await request(Array.from({ length: 12 }, (_, j) => `exercise ${i * 12 + j}`));
+  it("respects the daily cap on pictures of described exercises and skips the rest silently", async () => {
+    vi.stubEnv("AI_PROVIDER", "mock");
+    for (let i = 0; i < 4; i++) {
+      await request(Array.from({ length: 12 }, (_, j) => `exercise ${i * 12 + j}`));
+      await settle(t);
+    }
     expect(await rows()).toHaveLength(EXERCISE_ART_DAILY_MAX);
-    await settle(t);
   });
 
-  it("tries an old failed row again, not a young one", async () => {
-    await request(["Squat"]);
-    await settle(t); // AI is off: the row fails
+  it("tries an old failed picture again, not a young one, once the exercise has a description", async () => {
+    await t.mutation(api.commands.userExercises.correct, { token: TOKEN, userExerciseId: (await t.mutation(api.commands.userExercises.ensure, { token: TOKEN, name: "Squat" })).userExerciseId, make: { movement: "Stand, squat down, stand up." } });
+    await settle(t); // AI is off: the picture fails
     expect(await rows()).toMatchObject([{ status: "failed" }]);
     await request(["Squat"]);
     expect(await rows()).toMatchObject([{ status: "failed" }]);
@@ -132,7 +138,7 @@ function stubAll(opts: { match: (candidates: { id: string }[]) => string | null;
 describe("jobs/exerciseArt:make", () => {
   it("matches, fetches two photos, calls the image edit and ends ready with a url", async () => {
     const log = stubAll({ match: (c) => c[0]!.id });
-    await request(["Barbell Curl"]);
+    await startLegacyArt(t, ["Barbell Curl"]);
     await settle(t);
     const [row] = await rows();
     expect(row).toMatchObject({ status: "ready", sourceId: "Barbell_Curl", model: "gpt-image-2" });
@@ -156,7 +162,7 @@ describe("jobs/exerciseArt:make", () => {
 
   it("goes to generations without photos when nothing matches, and for a failed photo fetch", async () => {
     const log = stubAll({ match: () => null });
-    await request(["Barbell Curl"]);
+    await startLegacyArt(t, ["Barbell Curl"]);
     await settle(t);
     expect(await rows()).toMatchObject([{ status: "ready" }]);
     expect((await rows())[0]!.sourceId).toBeUndefined();
@@ -167,8 +173,8 @@ describe("jobs/exerciseArt:make", () => {
     expect(gen.prompt).toContain("Draw ONE flat illustration");
 
     const log2 = stubAll({ match: (c) => c[0]!.id, photos: false });
-    await request(["Barbell Curl "]); // same key: stays ready, nothing runs
-    await request(["Hammer Curl"]);
+    await startLegacyArt(t, ["Barbell Curl "]); // same key: stays ready, nothing runs
+    await startLegacyArt(t, ["Hammer Curl"]);
     await settle(t);
     expect(await rows()).toHaveLength(2);
     expect(log2.some((l) => l.url.endsWith("/v1/images/generations"))).toBe(true);
@@ -176,7 +182,7 @@ describe("jobs/exerciseArt:make", () => {
 
   it("asks for the movement also with an empty shortlist, and draws without photos", async () => {
     const log = stubAll({ match: () => null });
-    await request(["qqqq zzzz"]);
+    await startLegacyArt(t, ["qqqq zzzz"]);
     await settle(t);
     expect(log.some((l) => l.url.endsWith("/v1/chat/completions"))).toBe(true);
     expect(log.some((l) => l.url.endsWith("/v1/images/generations"))).toBe(true);
@@ -185,7 +191,7 @@ describe("jobs/exerciseArt:make", () => {
 
   it("a provider error ends failed with a short error", async () => {
     stubAll({ match: () => null, image: "error" });
-    await request(["Barbell Curl"]);
+    await startLegacyArt(t, ["Barbell Curl"]);
     await settle(t);
     const [row] = await rows();
     expect(row).toMatchObject({ status: "failed" });
@@ -197,7 +203,7 @@ describe("jobs/exerciseArt:make", () => {
     vi.stubEnv("AI_PROVIDER", "deepseek");
     vi.stubEnv("DEEPSEEK_API_KEY", "k");
     vi.stubEnv("DEEPSEEK_MODEL", "m");
-    await request(["Barbell Curl"]);
+    await startLegacyArt(t, ["Barbell Curl"]);
     await settle(t);
     expect(await rows()).toMatchObject([{ status: "failed" }]);
   });
@@ -205,7 +211,7 @@ describe("jobs/exerciseArt:make", () => {
   it("the mock provider draws and matches by name", async () => {
     vi.stubEnv("AI_PROVIDER", "mock");
     vi.stubGlobal("fetch", async () => new Response("x", { status: 404 }));
-    await request(["Barbell Curl"]);
+    await startLegacyArt(t, ["Barbell Curl"]);
     await settle(t);
     expect(await rows()).toMatchObject([{ status: "ready", model: "mock-image" }]);
   });
@@ -221,7 +227,7 @@ describe("the check that the figure stays in place", () => {
   it("draws again when the figure jumps, and keeps the steady picture", async () => {
     const steady = fixture("art-steady.png");
     const log = stubAll({ match: () => null, pictures: [fixture("art-jump.png"), steady] });
-    await request(["One-Leg Stand"]);
+    await startLegacyArt(t, ["One-Leg Stand"]);
     await settle(t);
     expect(draws(log)).toBe(2);
     expect(await rows()).toMatchObject([{ status: "ready", tries: 2, shift: { dx: 0, dy: 0 } }]);
@@ -231,7 +237,7 @@ describe("the check that the figure stays in place", () => {
   it("stops after three pictures and keeps the steadiest", async () => {
     const small = fixture("art-small-jump.png");
     const log = stubAll({ match: () => null, pictures: [fixture("art-jump.png"), small, fixture("art-jump.png")] });
-    await request(["One-Leg Stand"]);
+    await startLegacyArt(t, ["One-Leg Stand"]);
     await settle(t);
     expect(draws(log)).toBe(3);
     const [row] = await rows();
@@ -242,7 +248,7 @@ describe("the check that the figure stays in place", () => {
 
   it("draws once when the figure is steady", async () => {
     const log = stubAll({ match: () => null, pictures: [fixture("art-steady.png")] });
-    await request(["One-Leg Stand"]);
+    await startLegacyArt(t, ["One-Leg Stand"]);
     await settle(t);
     expect(draws(log)).toBe(1);
     expect(await rows()).toMatchObject([{ status: "ready", tries: 1 }]);
@@ -251,9 +257,10 @@ describe("the check that the figure stays in place", () => {
 
 describe("saving a proposal", () => {
   it("requests art for the exercises of the plan", async () => {
-    stubOpenAi((job) => (job === "build_session" ? JSON.stringify({ kind: "gym", type: "Home", plan: { rationale: "r", exercises: [{ name: "Push-up", sets: [{ reps: 10, kg: 0, max: false }] }, { name: "Goblet squat", sets: [{ reps: 10, kg: 8, max: false }] }] } }) : "{}"));
+    stubOpenAi((job) => (job === "build_session" ? JSON.stringify({ kind: "gym", type: "Home", plan: { rationale: "r", exercises: [{ name: "Push-up", sets: [{ reps: 10, kg: 0, max: false }] }, { name: "Goblet squat", sets: [{ reps: 10, kg: 8, max: false }] }] } }) : job === "describe_exercise" ? JSON.stringify({ known: true, movement: "Move.", muscles: [], equipment: "" }) : "{}"));
     await t.mutation(api.commands.start.request, { token: TOKEN, requestId: "r1", name: "Home" });
     await settle(t);
-    expect((await rows()).map((r) => r.key).sort()).toEqual(["goblet squat", "push-up"]);
+    // the pictures wait for the description: each is drawn after the coach described the exercise
+    expect((await rows()).map((r) => r.name).sort()).toEqual(["Goblet squat", "Push-up"]);
   });
 });

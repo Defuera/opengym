@@ -201,6 +201,9 @@ export class MockProvider implements AiProvider {
         const hit = (d.shortlist ?? []).find((c: Data) => w.some((x: string) => String(c.name).toLowerCase().includes(x)));
         return JSON.stringify({ candidates: hit ? [{ exerciseId: hit.exerciseId, why: "Mock: shares a word." }] : [], make: { name: String(d.myName ?? "Exercise"), movement: String(d.words ?? "").slice(0, 400) || "Mock movement", muscles: [] } });
       }
+      case "describe_exercise":
+        // Mock: always known; the movement names the exercise.
+        return JSON.stringify({ known: true, movement: `Mock: one repetition of ${String(d.myName)}.`, muscles: d.library?.muscles ?? [], equipment: String(d.library?.equipment ?? "") });
       case "review_session":
         return JSON.stringify({ headline: "Mock debrief: a solid session.", good: [{ what: "Mock: every set done.", why: "Mock: steady work counts." }], bad: [], next: { what: "Mock: repeat the same plan.", why: "Mock: it fits you." }, question: { text: "How do you feel?", answers: ["Fine", "A bit sore", "Pain"] } });
       default:

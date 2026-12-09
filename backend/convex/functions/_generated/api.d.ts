@@ -35,6 +35,7 @@ import type * as jobs_aiUsage from "../jobs/aiUsage.js";
 import type * as jobs_chat from "../jobs/chat.js";
 import type * as jobs_coachTurn from "../jobs/coachTurn.js";
 import type * as jobs_dashboards from "../jobs/dashboards.js";
+import type * as jobs_describeExercises from "../jobs/describeExercises.js";
 import type * as jobs_exerciseArt from "../jobs/exerciseArt.js";
 import type * as jobs_importFiles from "../jobs/importFiles.js";
 import type * as jobs_imports from "../jobs/imports.js";
@@ -249,6 +250,7 @@ declare const fullApi: ApiFromModules<{
   "jobs/chat": typeof jobs_chat;
   "jobs/coachTurn": typeof jobs_coachTurn;
   "jobs/dashboards": typeof jobs_dashboards;
+  "jobs/describeExercises": typeof jobs_describeExercises;
   "jobs/exerciseArt": typeof jobs_exerciseArt;
   "jobs/importFiles": typeof jobs_importFiles;
   "jobs/imports": typeof jobs_imports;

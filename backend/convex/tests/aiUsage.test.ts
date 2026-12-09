@@ -104,15 +104,15 @@ describe("aiUsage rows of speech and image calls", () => {
     expect(rows[0]).toMatchObject({ ...MOCK_TRANSCRIBE_USAGE, userId: "owner", job: "transcribe", kind: "transcribe", model: "mock-transcribe", audioBytes: 5, ok: true, ref: "f1" });
   });
 
-  it("an image call writes a row, and the match job writes a chat row", async () => {
+  it("an image call writes a row, and the describe job writes a chat row (the picture follows the description)", async () => {
     vi.stubEnv("AI_PROVIDER", "mock");
     await t.mutation(api.commands.exerciseArt.request, { token: TOKEN, names: ["qqqq zzzz"] });
     await settle(t);
     const rows = await usageRows();
     const image = rows.filter((r) => r.kind === "image");
     expect(image).toHaveLength(1);
-    expect(image[0]).toMatchObject({ job: "exercise_art", model: "mock-image", images: 1, imageSpec: MOCK_IMAGE_SPEC, inputImages: 0, outputTokens: 1056, userId: "owner", ok: true, ref: "qqqq zzzz" });
-    expect(rows.filter((r) => r.kind === "chat").map((r) => r.job)).toEqual(["match_exercise"]);
+    expect(image[0]).toMatchObject({ job: "exercise_art", model: "mock-image", images: 1, imageSpec: MOCK_IMAGE_SPEC, inputImages: 0, outputTokens: 1056, userId: "owner", ok: true, ref: expect.stringMatching(/^@my:/) });
+    expect(rows.filter((r) => r.kind === "chat").map((r) => r.job)).toEqual(["describe_exercise"]);
   });
 });
 

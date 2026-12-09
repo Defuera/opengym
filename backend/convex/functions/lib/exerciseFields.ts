@@ -39,6 +39,10 @@ export const userExerciseFields = {
   mergedInto: v.optional(v.string()),
   adopted: v.optional(v.array(v.string())),
   archivedAt: v.optional(v.number()),
+  /** When describe_exercise last gave an answer for this row (a guess or "not known"). The backfill and the trigger skip a row that has it. */
+  describeTriedAt: v.optional(v.number()),
+  /** When a describe_exercise run was last scheduled for this row; it stops two runs for one row within 10 minutes. */
+  describeAskedAt: v.optional(v.number()),
   createdAt: v.number(),
   updatedAt: v.number(),
 };

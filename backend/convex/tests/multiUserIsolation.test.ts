@@ -322,7 +322,8 @@ describe("usage splits by user", () => {
     const images = (await rowsOf("aiUsage", USER_B)).filter((r) => r.kind === "image");
     expect(images.length).toBeGreaterThan(0);
     expect(await rowsOf("aiUsage", USER_A)).toHaveLength(0);
-    // Both users read the same drawing.
-    for (const token of [TOKEN, TOKEN_B]) expect(((await q(api.queries.exerciseArt.get, token, { names: ["Hip thrust"] })) as { status: string }[])[0]!.status).toBe("ready");
+    // The picture is drawn from the description of the asking user's own exercise, so only that user reads it (it is no shared name-keyed row any more).
+    expect(((await q(api.queries.exerciseArt.get, TOKEN_B, { names: ["Hip thrust"] })) as { status: string }[])[0]!.status).toBe("ready");
+    expect(((await q(api.queries.exerciseArt.get, TOKEN, { names: ["Hip thrust"] })) as { status: string }[])[0]!.status).toBe("none");
   });
 });

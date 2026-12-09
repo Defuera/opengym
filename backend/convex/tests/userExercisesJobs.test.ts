@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "../functions/_generated/api";
-import { TOKEN, pushSession, setup, settle, stubOpenAi, type T } from "./helpers";
+import { TOKEN, pushSession, setup, settle, startLegacyArt, stubOpenAi, type T } from "./helpers";
 
 const NOW = Date.UTC(2026, 11, 2, 12);
 const DAY = 86_400_000;
@@ -51,7 +51,7 @@ describe("match_exercise stores what it understood", () => {
   it("links a catalogue hit as the AI's understanding and attaches the picture to the library exercise", async () => {
     stub((i) => ({ id: i.candidates[0]!.id, movement: "Stand, curl the bar up." }));
     const a = await ensure("Barbell Curl");
-    await t.mutation(api.commands.exerciseArt.request, { token: TOKEN, names: ["Barbell Curl"] });
+    await startLegacyArt(t, ["Barbell Curl"]);
     await settle(t);
     expect(await rows()).toMatchObject([{ userExerciseId: a.userExerciseId, exerciseId: "cat:Barbell_Curl", understanding: "ai" }]);
     expect(await exercises()).toMatchObject([{ exerciseId: "cat:Barbell_Curl", movement: "" }]);
@@ -63,7 +63,7 @@ describe("match_exercise stores what it understood", () => {
   it("makes a private exercise from the movement sentence when there is no hit", async () => {
     stub(() => ({ id: null, movement: "Lie flat on the floor and curl the shoulders up." }));
     await ensure("Flat Abs");
-    await t.mutation(api.commands.exerciseArt.request, { token: TOKEN, names: ["Flat Abs"] });
+    await startLegacyArt(t, ["Flat Abs"]);
     await settle(t);
     expect(await exercises()).toMatchObject([{ origin: "made", ownerUserId: "owner", name: "Flat Abs", movement: "Lie flat on the floor and curl the shoulders up.", rev: 1 }]);
     expect(await item("Flat Abs")).toMatchObject({ understanding: "ai", exercise: { private: true, movement: "Lie flat on the floor and curl the shoulders up." } });
@@ -80,7 +80,7 @@ describe("match_exercise stores what it understood", () => {
     expect(await rows()).toMatchObject([{ exerciseId: own.exerciseId, understanding: "person" }]);
     expect(await exercises()).toMatchObject([{ exerciseId: own.exerciseId, movement: "My own words.", rev: 1 }]);
     // and the whole job path
-    await t.mutation(api.commands.exerciseArt.request, { token: TOKEN, names: ["Flat Abs"] });
+    await startLegacyArt(t, ["Flat Abs"]);
     await settle(t);
     expect(await rows()).toMatchObject([{ exerciseId: own.exerciseId, understanding: "person" }]);
   });
@@ -97,7 +97,7 @@ describe("match_exercise stores what it understood", () => {
   it("a second person with the same name gets the shared understanding from the art row, not a private one", async () => {
     stub((i) => ({ id: i.candidates[0]!.id }));
     await ensure("Barbell Curl");
-    await t.mutation(api.commands.exerciseArt.request, { token: TOKEN, names: ["Barbell Curl"] });
+    await startLegacyArt(t, ["Barbell Curl"]);
     await settle(t);
     await t.run(async (c) => {
       await c.db.delete((await c.db.query("userExercises").collect())[0]!._id);
@@ -130,7 +130,7 @@ describe("art by exerciseId and rev", () => {
   it("keeps reading the name-keyed row as a fallback when the exercise has no picture of its own", async () => {
     stub(() => ({ id: null }));
     await ensure("Plank");
-    await t.mutation(api.commands.exerciseArt.request, { token: TOKEN, names: ["Plank"] });
+    await startLegacyArt(t, ["Plank"]);
     await settle(t);
     // the old app path is untouched
     expect(await t.query(api.queries.exerciseArt.get, { token: TOKEN, names: ["Plank"] })).toMatchObject([{ name: "Plank", status: "ready", url: expect.any(String) }]);
@@ -139,10 +139,10 @@ describe("art by exerciseId and rev", () => {
     expect(await item("Plank")).toMatchObject({ art: { status: "ready", url: expect.any(String) } });
   });
 
-  it("asks for the art of a name by name exactly as before: one row, no exercise on a failed provider", async () => {
+  it("a request makes the person's exercise and asks for no picture while it has no description (the provider is off)", async () => {
     await t.mutation(api.commands.exerciseArt.request, { token: TOKEN, names: ["Leg press"] });
     await settle(t);
-    expect(await arts()).toMatchObject([{ key: "leg press", name: "Leg press", status: "failed" }]);
+    expect(await arts()).toEqual([]);
     expect(await rows()).toMatchObject([{ myName: "Leg press" }]);
   });
 });

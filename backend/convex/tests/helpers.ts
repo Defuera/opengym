@@ -1,5 +1,6 @@
 import { convexTest } from "convex-test";
 import { vi } from "vitest";
+import { internal } from "../functions/_generated/api";
 import schema from "../functions/schema";
 
 export const modules = import.meta.glob("../functions/**/*.ts");
@@ -69,4 +70,20 @@ export function stubOpenAi(reply: (job: string, input: any) => string) { // esli
     return new Response(JSON.stringify({ choices: [{ message: { content: reply(job, input) } }] }), { status: 200 });
   });
   return calls;
+}
+
+/**
+ * Starts the picture job of names the OLD way: a pending name-keyed art row and the `make` job. Since the picture waits for the description (ADR-051 addendum
+ * 2026-12-09) a request no longer does this for a new name; rows that exist from before still run through `make`, and these tests cover that code.
+ */
+export async function startLegacyArt(t: T, names: string[], userId = "owner"): Promise<void> {
+  await t.run(async (ctx) => {
+    for (const name of names) {
+      const key = name.trim().toLowerCase().replace(/\s+/g, " ");
+      if (await ctx.db.query("exerciseArt").withIndex("by_key", (q) => q.eq("key", key)).first()) continue;
+      const now = Date.now();
+      await ctx.db.insert("exerciseArt", { key, name: name.trim(), status: "pending", createdAt: now, updatedAt: now });
+      await ctx.scheduler.runAfter(0, internal.jobs.exerciseArt.make, { userId, key });
+    }
+  });
 }

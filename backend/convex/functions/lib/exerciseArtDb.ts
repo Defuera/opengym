@@ -5,17 +5,17 @@ import { EXERCISE_ART_DAILY_MAX, EXERCISE_ART_RETRY_MS } from "./constants";
 import { ART_NAME_MAX, artKey } from "../model/exerciseArt";
 import { readableExercise } from "./exercisesDb";
 import { followMerge, nameKey } from "../model/userExercises";
-import { ensureUserExercise, linkFromArt, userRows } from "./userExercisesDb";
+import { askDescribe } from "./describeDb";
+import { ensureUserExercise, linkFromArt, rowById, userRows } from "./userExercisesDb";
 
 /**
- * Makes sure art is on its way for these exercise names (already trimmed, 1..80 characters). A name with no row gets a `pending` row and a job.
- * A `failed` row older than 24 hours goes back to `pending` and the job runs again. Other rows stay. At most EXERCISE_ART_DAILY_MAX rows
- * are new or retried within 24 hours (counted by updatedAt); names over the cap are skipped silently. Idempotent.
- * The art is SHARED by all users (ADR-039); `userId` is the user the paid image call is counted for (`aiUsage`).
+ * Makes sure art is on its way for these exercise names (already trimmed, 1..80 characters). The PICTURE WAITS FOR THE DESCRIPTION (ADR-051 addendum 2026-12-09):
+ * a name whose exercise has no movement text gets no picture request; `describe_exercise` is scheduled for it (once in 10 minutes) and asks for the picture when it
+ * writes a guess. A name that has a picture, or one on its way, stays as it is (existing pictures are never redrawn). A described exercise with none gets
+ * a picture drawn from its description (`requestArtForExercise`, which counts against EXERCISE_ART_DAILY_MAX; a failed row older than 24 hours is tried again).
+ * Idempotent. The art is SHARED by all users (ADR-039); `userId` is the user the paid image call is counted for (`aiUsage`).
  */
 export async function requestExerciseArt(ctx: MutationCtx, userId: string, names: string[]): Promise<void> {
-  const now = Date.now();
-  let budget = EXERCISE_ART_DAILY_MAX - (await ctx.db.query("exerciseArt").withIndex("by_updatedAt", (q) => q.gte("updatedAt", now - EXERCISE_ART_RETRY_MS)).collect()).length;
   const seen = new Set<string>();
   for (const raw of names) {
     const name = raw.trim().replace(/\s+/g, " ");
@@ -24,21 +24,22 @@ export async function requestExerciseArt(ctx: MutationCtx, userId: string, names
     seen.add(key);
     // The person's exercise for this name is made alongside (ADR-048); an art row already linked to a shared exercise gives it the same understanding.
     const mine = await ensureUserExercise(ctx, userId, name);
-    if (mine) await linkFromArt(ctx, userId, mine.row, false);
-    // An exercise the person defined himself has a picture drawn from his understanding, keyed by the exercise and its `rev` (ADR-051 addendum 2026-12-08):
-    // no picture is made under the name (a rename must not draw a second picture for the same exercise).
-    const own = mine && mine.row.understanding === "person" && mine.row.exerciseId ? await readableExercise(ctx, userId, mine.row.exerciseId) : null;
-    if (own) {
-      await requestArtForExercise(ctx, userId, own);
+    if (!mine) continue;
+    await linkFromArt(ctx, userId, mine.row, false);
+    const row = (await rowById(ctx, userId, mine.row.userExerciseId)) ?? mine.row;
+    const ex = row.exerciseId ? await readableExercise(ctx, userId, row.exerciseId) : null;
+    // No description: no picture. The coach describes the exercise first (a guess, or the person's words in the chat).
+    if (!ex || ex.movement.trim() === "") {
+      await askDescribe(ctx, userId, row);
       continue;
     }
-    const row = await ctx.db.query("exerciseArt").withIndex("by_key", (q) => q.eq("key", key)).first();
-    if (row && !(row.status === "failed" && row.updatedAt < now - EXERCISE_ART_RETRY_MS)) continue;
-    if (budget <= 0) continue;
-    budget--;
-    if (row) await ctx.db.patch(row._id, { status: "pending", error: undefined, updatedAt: now });
-    else await ctx.db.insert("exerciseArt", { key, name, status: "pending", createdAt: now, updatedAt: now });
-    await ctx.scheduler.runAfter(0, internal.jobs.exerciseArt.make, { userId, key });
+    // An exercise the person defined himself has a picture drawn from his understanding, keyed by the exercise and its `rev` (ADR-051 addendum 2026-12-08):
+    // no picture is made under the name (a rename must not draw a second picture for the same exercise).
+    if (row.understanding !== "person") {
+      const state = await artStateOfName(ctx, userId, name);
+      if (state.status === "ready" || state.status === "pending") continue;
+    }
+    await requestArtForExercise(ctx, userId, ex);
   }
 }
 

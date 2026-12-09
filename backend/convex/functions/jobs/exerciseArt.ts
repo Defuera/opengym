@@ -118,7 +118,7 @@ export const make = internalAction({
           if (a && b) photos.push(a, b);
         }
         const muscles = lib ? lib.muscles : match ? match.muscles : musclesFor(art.name).primary.map((m) => m.replace(/_/g, " "));
-        const prompt = artPrompt({ name: art.name, muscles, hasPhotos: photos.length > 0, ...(movement ? { movement } : {}) });
+        const prompt = artPrompt({ name: art.name, muscles, hasPhotos: photos.length > 0, ...(movement ? { movement } : {}), ...(lib?.equipment ? { equipment: lib.equipment } : {}) });
         // The check: the figure must stay on the same place in both poses. A picture that fails is drawn again, up to ART_TRIES
         // pictures; the steadiest one is kept. A picture the check cannot read (shift null) is taken as it is.
         const draw = () => countedCall(ctx, { userId, job: "exercise_art", kind: "image", provider: provider.name, model: provider.imageModel ?? "unknown", ref: key }, (onUsage) => provider.image!(prompt, photos, { onUsage }));

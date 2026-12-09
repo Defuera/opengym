@@ -18,6 +18,7 @@ import '../widgets/exercise_panel.dart';
 import '../widgets/hint_card.dart';
 import '../widgets/item_state.dart';
 import '../widgets/note_box.dart';
+import '../widgets/og_icon_button.dart';
 import '../widgets/og_sheet.dart';
 import '../widgets/set_list.dart';
 import '../widgets/time_list.dart';
@@ -197,7 +198,20 @@ class _SessionPanelState extends State<SessionPanel> {
     return ExercisePanel(
       name: ex.name,
       hint: _hint(ex),
-      trailing: image == null ? null : _ArtThumb(name: ex.name, image: image, deps: d),
+      // No picture yet: the same corner keeps a way to the exercise sheet.
+      trailing: image != null
+          ? _ArtThumb(name: ex.name, image: image, deps: d)
+          : d == null
+              ? null
+              : Semantics(
+                  label: 'Exercise details',
+                  button: true,
+                  child: OgIconButton(
+                    key: const ValueKey<String>('exercise-details'),
+                    icon: Icons.info_outline,
+                    onPressed: () => showExerciseSheet(context, d, name: ex.name),
+                  ),
+                ),
       children: <Widget>[
         if (ex.isTime)
           TimeList(

@@ -130,5 +130,18 @@ void main() {
       await t.pumpWidget(const SizedBox.shrink());
       d.art.dispose();
     });
+
+    testWidgets('no picture: a details button opens the exercise sheet', (WidgetTester t) async {
+      final (FakeConvexClient fake, AppDeps d) = await open(t);
+      expect(find.byKey(const ValueKey<String>('exercise-anim')), findsNothing);
+      expect(find.byKey(const ValueKey<String>('exercise-details')), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey<String>('exercise-details')));
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(fake.calls, contains('ensureExercise:Leg Press'));
+      expect(find.byKey(const ValueKey<String>('exercise-detail')), findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+      d.art.dispose();
+    });
   });
 }

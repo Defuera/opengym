@@ -65,6 +65,7 @@ import type * as lib_countedCall from "../lib/countedCall.js";
 import type * as lib_currentUser from "../lib/currentUser.js";
 import type * as lib_db from "../lib/db.js";
 import type * as lib_debriefDb from "../lib/debriefDb.js";
+import type * as lib_describeDb from "../lib/describeDb.js";
 import type * as lib_entriesDb from "../lib/entriesDb.js";
 import type * as lib_exerciseArtDb from "../lib/exerciseArtDb.js";
 import type * as lib_exerciseDraftDb from "../lib/exerciseDraftDb.js";
@@ -109,6 +110,7 @@ import type * as model_ai_jobs_buildSession from "../model/ai/jobs/buildSession.
 import type * as model_ai_jobs_coachPicture from "../model/ai/jobs/coachPicture.js";
 import type * as model_ai_jobs_coachTurn from "../model/ai/jobs/coachTurn.js";
 import type * as model_ai_jobs_defineExercise from "../model/ai/jobs/defineExercise.js";
+import type * as model_ai_jobs_describeExercise from "../model/ai/jobs/describeExercise.js";
 import type * as model_ai_jobs_importData from "../model/ai/jobs/importData.js";
 import type * as model_ai_jobs_inputs from "../model/ai/jobs/inputs.js";
 import type * as model_ai_jobs_learnPlace from "../model/ai/jobs/learnPlace.js";
@@ -280,6 +282,7 @@ declare const fullApi: ApiFromModules<{
   "lib/currentUser": typeof lib_currentUser;
   "lib/db": typeof lib_db;
   "lib/debriefDb": typeof lib_debriefDb;
+  "lib/describeDb": typeof lib_describeDb;
   "lib/entriesDb": typeof lib_entriesDb;
   "lib/exerciseArtDb": typeof lib_exerciseArtDb;
   "lib/exerciseDraftDb": typeof lib_exerciseDraftDb;
@@ -324,6 +327,7 @@ declare const fullApi: ApiFromModules<{
   "model/ai/jobs/coachPicture": typeof model_ai_jobs_coachPicture;
   "model/ai/jobs/coachTurn": typeof model_ai_jobs_coachTurn;
   "model/ai/jobs/defineExercise": typeof model_ai_jobs_defineExercise;
+  "model/ai/jobs/describeExercise": typeof model_ai_jobs_describeExercise;
   "model/ai/jobs/importData": typeof model_ai_jobs_importData;
   "model/ai/jobs/inputs": typeof model_ai_jobs_inputs;
   "model/ai/jobs/learnPlace": typeof model_ai_jobs_learnPlace;

@@ -16,6 +16,7 @@ import '../widgets/og_icon_button.dart';
 import '../widgets/recap_exercise_card.dart';
 import '../widgets/sheet_link.dart';
 import '../widgets/review_card.dart';
+import 'review_parts_of.dart';
 import '../widgets/written_icon.dart';
 import 'chat_screen.dart';
 import 'comment_photos.dart';
@@ -199,6 +200,7 @@ class _SessionRecapScreenState extends State<SessionRecapScreen> {
     return <Widget>[
       DebriefCard(
         message: review.message,
+        parts: review.isStructured ? reviewPartsOf(review) : null,
         question: q?.text,
         answers: <(String, String)>[for (final QuickAnswer a in q?.answers ?? const <QuickAnswer>[]) (a.id, a.label)],
         answered: review.debriefAnswered,

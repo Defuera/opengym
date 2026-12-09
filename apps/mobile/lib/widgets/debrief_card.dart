@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'chat_bubble.dart';
 import 'coach_turn_parts.dart';
+import 'review_parts.dart';
 import 'sheet_link.dart';
 
 /// The coach's debrief of a finished session (ADR-041): a coach bubble with
@@ -13,6 +14,7 @@ class DebriefCard extends StatelessWidget {
   const DebriefCard({
     super.key,
     required this.message,
+    this.parts,
     this.question,
     this.answers = const <(String, String)>[],
     this.answered = false,
@@ -24,6 +26,9 @@ class DebriefCard extends StatelessWidget {
 
   /// The coach's words.
   final String message;
+
+  /// The parts of a new review. When set they show in place of [message].
+  final ReviewParts? parts;
 
   /// The question text, and its quick answers as (id, label).
   final String? question;
@@ -51,7 +56,15 @@ class DebriefCard extends StatelessWidget {
       key: const ValueKey<String>('debrief'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        ChatBubble(text: message, mine: false),
+        if (parts != null)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: ogBox(color: OG.card, radius: 18, offset: 3),
+            child: parts,
+          )
+        else
+          ChatBubble(text: message, mine: false),
         if (q != null && !answered) ...<Widget>[
           const SizedBox(height: 12),
           QuestionBlock(text: q, answers: answers, enabled: enabled, onAnswer: onAnswer),

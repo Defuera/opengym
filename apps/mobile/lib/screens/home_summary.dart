@@ -4,6 +4,7 @@ import '../home_data.dart';
 import '../models.dart';
 import '../planner.dart';
 import '../widgets/last_review_card.dart';
+import 'review_parts_of.dart';
 import '../widgets/moved_card.dart';
 import '../widgets/note_box.dart';
 import '../widgets/road_card.dart';
@@ -114,6 +115,7 @@ class HomeSummary extends StatelessWidget {
     return LastReviewCard(
       session: '${sessionName(found)} · ${whenLabel(found.when, nowMs: now).toLowerCase()}',
       summary: r.text,
+      parts: r.isStructured ? reviewPartsOf(r) : null,
       onTap: onOpenSession == null ? null : () => onOpenSession!(found),
     );
   }

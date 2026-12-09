@@ -101,3 +101,19 @@ Change:
 - The input of `review_session` gets `sessionChat`, right after `facts`: the messages of every thread with `openSessionId` equal to the session id (not the debrief thread), oldest first, as `{ who, text, changed? }`. Bounds: the last 40 messages, about 6000 characters, one text at most 1200 characters. Omitted when there is no chat. The number check allows the numbers of the chat.
 - The prompt starts from the chat (a reported feeling, the advice, what the person then did), asks for the person's own words for a feeling, and no longer contains "wow, that's a big jump". The message is 2 to 5 short sentences, at most 600 characters (was 2 to 4, 450 in the prompt, 500 in the schema).
 - Status: the prompt change was asked by the owner. The wording is by the reviewer and is Proposed. In a replay on the real session three times with the chat, all three debriefs named the knee note, the leg press against the advice and the wall sits (replay by the requester, not repeated here).
+
+## Addendum 2026-12-09: the review has parts, and every point justifies itself
+
+The owner read the review of his 8 December upper session and said: "Summaries are still useless. Let's divide them into 3 sections. A short summary of today's section that will notice something like positive or negative. Then, like what was good, what was bad, and then kind of an advice, what to do better next time. What do you think about it? I find it very useless." "It says, next time, keep your bench as planned. Wow, why? I did good on the bench, so I think it's a positive thing." "Yeah, exactly. That not even clear if it's so there's a problem or not, and if then why. It should justify itself."
+
+Finding (read from the live data): the planned bench was [10x20, 6x40, 6x60, 8x70, 7x70, 6x60] and the done bench was [12x20, 6x40, 6x60, 8x70, 6x70, 12x60], with his comment "Wow". The review told him to stick to the planned bench work and gave no reason he could see. The 12x60 last set, double the planned back-off, was not named as good. Cause (inferred from the code): the facts held only a count and the top set of the planned and the done work, not the sets, and the exercise comment sat in a separate list. The model could not see the sets it was judging.
+
+Change:
+
+- The review has four parts: `headline` (one line, max 120, says whether the day went well), `good` and `bad` (0 to 2 points each) and `next` (one point or none). A point is `{ what (max 140, with the numbers), why (max 160) }`; a point with no `why` is refused. The question stays as it was.
+- `message` is still stored. Code fills it with the headline and the points written out, so older app builds, the coach context and the debrief chat still have text. An old review has only `message` (or `summary`) and shows as before.
+- `facts.exercises[]` now carries `doneSets` (every set as done), `plannedSets` (when the session had a plan) and `commentFromThePerson`. The separate `commentsFromThePerson` list is gone.
+- The prompt describes the shape and what each part is for. It adds no rule about what counts as progress; the coach reads the data (raw data, not prompt rules).
+- The app shows the headline in bold, then "Good", "Not so good" and "Next time", each point with its reason below it in a muted style; an empty section is hidden. The same card is used on the recap and on Home.
+
+Bet (Proposed): metric = reviews the owner calls useless or wrong. Before = the review of 2026-12-09 and his earlier complaints. Expected = none in two weeks. Read date = 2026-12-23. Verdict to be written then.

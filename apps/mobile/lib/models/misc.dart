@@ -118,6 +118,28 @@ class ImportJob {
   }
 }
 
+/// One point of a review: what happened, with the numbers, and why it matters.
+class ReviewPoint {
+  const ReviewPoint({required this.what, required this.why});
+
+  final String what;
+  final String why;
+
+  /// Null when the point has no `what`.
+  static ReviewPoint? fromJson(Object? v) {
+    if (v is! Map) {
+      return null;
+    }
+    final String what = str(v['what']);
+    return what.trim().isEmpty ? null : ReviewPoint(what: what, why: str(v['why']));
+  }
+
+  static List<ReviewPoint> listFrom(Object? v) => <ReviewPoint>[
+        for (final Object? o in asList(v))
+          if (ReviewPoint.fromJson(o) != null) ReviewPoint.fromJson(o)!,
+      ];
+}
+
 /// The coach's review of a finished session (ADR-041). A NEW one is a debrief:
 /// a [message] in the coach's voice, a [question] with quick answers, and the
 /// chat it opened ([debriefThreadId], [debriefAnswered]). An OLD one has only a
@@ -129,6 +151,10 @@ class Review {
     this.summary = '',
     this.changes = const <String>[],
     this.message = '',
+    this.headline = '',
+    this.good = const <ReviewPoint>[],
+    this.bad = const <ReviewPoint>[],
+    this.next,
     this.question,
     this.debriefThreadId,
     this.debriefAnswered = false,
@@ -143,6 +169,13 @@ class Review {
 
   /// The debrief text, or '' for an old review.
   final String message;
+
+  /// The parts of a review since 2026-12-09: one line, what went well, what went worse, one next step.
+  /// An older review has none of them and shows as its [message].
+  final String headline;
+  final List<ReviewPoint> good;
+  final List<ReviewPoint> bad;
+  final ReviewPoint? next;
   final CoachQuestion? question;
 
   /// The debrief chat, when the person opened it; [debriefAnswered] when they replied in it.
@@ -151,6 +184,9 @@ class Review {
 
   /// A new review: the coach's debrief with its question.
   bool get isDebrief => message.trim().isNotEmpty;
+
+  /// The review has its parts and shows as sections; else it shows as [message].
+  bool get isStructured => headline.trim().isNotEmpty;
 
   /// One text for a short card: the debrief message, else the old summary.
   String get text => isDebrief ? message : summary;
@@ -173,6 +209,10 @@ class Review {
       summary: str(j['summary']),
       changes: strList(j['changes']),
       message: str(j['message']),
+      headline: str(j['headline']),
+      good: ReviewPoint.listFrom(j['good']),
+      bad: ReviewPoint.listFrom(j['bad']),
+      next: ReviewPoint.fromJson(j['next']),
       question: (q == null || q.text.isEmpty) ? null : q,
       debriefThreadId: debrief == null ? null : strOrNull(debrief['threadId']),
       debriefAnswered: debrief != null && debrief['answered'] == true,

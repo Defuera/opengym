@@ -39,6 +39,19 @@ const Review _debrief = Review(
   ]),
 );
 
+const Review _parts = Review(
+  sessionId: 's1',
+  source: 'ai',
+  message: 'Strong bench day.',
+  headline: 'Strong bench day.',
+  good: <ReviewPoint>[ReviewPoint(what: 'Last bench set 12x60.', why: 'Double the planned reps, so the back-off was easy.')],
+  next: ReviewPoint(what: 'Add 2.5 kg on the 70 sets.', why: 'You finished them with reps to spare.'),
+  question: CoachQuestion(text: 'How did the shoulder feel?', answers: <QuickAnswer>[
+    QuickAnswer(id: 'a1', label: 'Fine'),
+    QuickAnswer(id: 'a2', label: 'Pain'),
+  ]),
+);
+
 void _tall(WidgetTester t) {
   t.view.physicalSize = const Size(1000, 3200);
   t.view.devicePixelRatio = 2;
@@ -202,5 +215,45 @@ void main() {
     await _open(t);
     expect(t.widget<BodyFigure>(_key('recap-figure')).load['chest'], 3);
     expect(find.text('Bench press'), findsOneWidget);
+  });
+
+  testWidgets('a review with parts shows the headline, the sections with their reasons, and hides empty sections', (WidgetTester t) async {
+    await _open(t, review: const Stored<Review?>(_parts, stored: true));
+    expect(_key('review-parts'), findsOneWidget);
+    expect(find.text('Strong bench day.'), findsOneWidget);
+    expect(find.text('GOOD'), findsOneWidget);
+    expect(find.text('NEXT TIME'), findsOneWidget);
+    expect(find.text('NOT SO GOOD'), findsNothing);
+    expect(find.text('Last bench set 12x60.'), findsOneWidget);
+    expect(find.text('Double the planned reps, so the back-off was easy.'), findsOneWidget);
+    expect(find.text('Add 2.5 kg on the 70 sets.'), findsOneWidget);
+    expect(find.byType(ChatBubble), findsNothing);
+  });
+
+  testWidgets('the question chips of a review with parts still open the chat', (WidgetTester t) async {
+    final (FakeConvexClient fake, AppDeps _) = await _open(t, review: const Stored<Review?>(_parts, stored: true));
+    expect(find.text('How did the shoulder feel?'), findsOneWidget);
+    await t.tap(find.text('Pain'));
+    await t.pumpAndSettle();
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await t.pumpAndSettle();
+    expect(fake.debriefOpened, <String>['s1']);
+  });
+
+  test('the review reads its parts from the server shape; an old review has none', () {
+    final Review r = Review.fromJson(<String, dynamic>{
+      'sessionId': 's1',
+      'source': 'ai',
+      'message': 'm',
+      'headline': 'h',
+      'good': <Object?>[<String, Object?>{'what': 'a', 'why': 'b'}],
+      'bad': <Object?>[],
+      'next': <String, Object?>{'what': 'c', 'why': 'd'},
+    });
+    expect(r.isStructured, isTrue);
+    expect(r.good.single.why, 'b');
+    expect(r.bad, isEmpty);
+    expect(r.next?.what, 'c');
+    expect(Review.fromJson(<String, dynamic>{'sessionId': 's1', 'source': 'ai', 'message': 'm'}).isStructured, isFalse);
   });
 }

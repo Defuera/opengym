@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'review_parts.dart';
 
 /// "Last review": the coach's words on the latest reviewed session, at most
 /// three lines. A tap opens the session.
 class LastReviewCard extends StatelessWidget {
-  const LastReviewCard({super.key, required this.session, required this.summary, this.onTap});
+  const LastReviewCard({super.key, required this.session, required this.summary, this.parts, this.onTap});
 
   /// "Gym, Legs · yesterday".
   final String session;
   final String summary;
+
+  /// The parts of a new review. When set they show in place of [summary].
+  final ReviewParts? parts;
   final VoidCallback? onTap;
 
   @override
@@ -28,7 +32,7 @@ class LastReviewCard extends StatelessWidget {
             const SizedBox(height: 2),
             Text(session, style: OG.body(size: 17, weight: FontWeight.w700), overflow: TextOverflow.ellipsis),
             const SizedBox(height: 6),
-            Text(summary, maxLines: 3, overflow: TextOverflow.ellipsis, style: OG.body(size: 16)),
+            if (parts != null) parts! else Text(summary, maxLines: 3, overflow: TextOverflow.ellipsis, style: OG.body(size: 16)),
           ],
         ),
       ),

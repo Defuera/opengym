@@ -5,6 +5,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets/og_icon_button.dart';
 import '../widgets/preparing_card.dart';
+import 'open_session_check.dart';
 import 'session_screen.dart';
 import 'start_flow.dart';
 
@@ -62,6 +63,7 @@ class _PrepareSessionScreenState extends State<PrepareSessionScreen> {
     } else {
       d.store.begin(activity: widget.activity, focus: focus);
     }
+    announceAutoFinish(context, d.store);
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
         builder: (BuildContext c) => SessionScreen(store: d.store, deps: d, rebuild: rebuildFor(d)),

@@ -5,6 +5,7 @@ import '../models.dart';
 import '../stores/proposal_rebuild.dart';
 import '../stores/start_run.dart';
 import 'activity_log_form.dart';
+import 'open_session_check.dart';
 import 'prepare_session_screen.dart';
 import 'program_screen.dart';
 import 'session_screen.dart';
@@ -28,15 +29,16 @@ class StartFallback {
 }
 
 /// A stored proposal: the prepared session of [activity] + [focus]. An open
-/// session is resumed; offline (or with no focus) it starts from the local
+/// session with done sets is finished first, at its last set; offline (or with no focus) it starts from the local
 /// fallback plan at once; online the stored plan is read (a few seconds at
 /// most) by the prepare screen. With [local] the stored plan is not read: the
 /// session starts from the local fallback plan at once. [fallback] says that
 /// the coach was asked first and did not answer.
 void openPrepared(NavigatorState nav, AppDeps d,
     {required String activity, String? focus, bool local = false, StartFallback? fallback}) {
-  if (local || d.store.hasDoneSet || !d.connection.connected || focus == null) {
+  if (local || !d.connection.connected || focus == null) {
     d.store.begin(activity: activity, focus: focus);
+    announceAutoFinish(nav.context, d.store);
     nav.push(_route(_session(d, fallback: fallback)));
     return;
   }
@@ -46,6 +48,7 @@ void openPrepared(NavigatorState nav, AppDeps d,
 /// An empty session (no plan) named [activity].
 void openEmpty(NavigatorState nav, AppDeps d, {String activity = gymType, StartFallback? fallback, String? note}) {
   d.store.begin(activity: activity, prepared: <Exercise>[], dayNote: note);
+  announceAutoFinish(nav.context, d.store);
   nav.push(_route(_session(d, fallback: fallback)));
 }
 
@@ -69,6 +72,7 @@ void openProposal(NavigatorState nav, AppDeps d, StartProposal p, {String? reque
     return;
   }
   _beginProposal(d, p, note: note);
+  announceAutoFinish(nav.context, d.store);
   nav.push(_route(SessionScreen(store: d.store, deps: d, rebuild: rebuildFor(d, requestId: requestId))));
 }
 

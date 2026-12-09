@@ -4,6 +4,7 @@ import '../app/deps.dart';
 import '../home_data.dart';
 import '../models.dart';
 import '../stores/about_store.dart';
+import '../store.dart';
 import '../stores/connection_store.dart';
 import '../theme.dart';
 import '../widgets/nav_bar.dart';
@@ -15,6 +16,7 @@ import 'about_me_screen.dart';
 import 'limit_ask_bar.dart';
 import 'entry_screen.dart';
 import 'goals_screen.dart';
+import 'open_session_check.dart';
 import 'home_summary.dart';
 import 'session_recap_screen.dart';
 import 'session_screen.dart';
@@ -63,6 +65,14 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (BuildContext c) => screen),
     );
+  }
+
+  bool _stale(AppStore store) =>
+      openSessionIsStale(store, widget.nowMs ?? DateTime.now().millisecondsSinceEpoch);
+
+  String _lastSetLabel(AppStore store) {
+    final int t = store.lastSetAt!;
+    return '${weekdayOf(t)} ${clockOf(t)}';
   }
 
   void _resume() {
@@ -187,6 +197,30 @@ class _HomeScreenState extends State<HomeScreen> {
                             ],
                           ),
                         ),
+                        if (_stale(d.store))
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8, left: 4),
+                            child: Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: Text(
+                                    'Last set ${_lastSetLabel(d.store)}. Finish it?',
+                                    key: const ValueKey<String>('stale-session-line'),
+                                    style: OG.muted(size: 14),
+                                  ),
+                                ),
+                                GestureDetector(
+                                  key: const ValueKey<String>('stale-session-finish'),
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () => finishAtLastSet(context, d.store),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                                    child: Text('Finish', style: OG.muted(weight: FontWeight.w700)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         const SizedBox(height: 18),
                       ],
                       _body(),

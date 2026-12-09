@@ -197,7 +197,7 @@ void _storeSetAndOrderTests() {
     expect(store.active!.exercises.map((Exercise e) => e.name).toList(), after);
   });
 
-  test('begin makes a session of any activity; an open session with a done set is resumed', () async {
+  test('begin makes a session of any activity; an open session with a done set is finished by a new start', () async {
     final AppStore store = await _newStore(InMemorySessionRepository());
     store.sessions.add(Session(
       id: 'h1',
@@ -224,9 +224,13 @@ void _storeSetAndOrderTests() {
     store.begin(activity: 'Home', focus: 'Quick');
     expect(store.active!.type, 'Home');
     store.completeSet();
-    store.begin(activity: 'Other'); // a set is done: the open session is resumed
-    expect(store.active!.type, 'Home');
-    expect(store.active!.exercises.single.name, 'Press-up');
+    final String oldId = store.active!.id;
+    store.begin(activity: 'Other'); // a set is done: the open session is finished and kept
+    expect(store.active!.type, 'Other');
+    expect(store.active!.id, isNot(oldId));
+    expect(store.sessionById(oldId)!.endedAt, isNotNull);
+    expect(store.takeAutoFinished(), isNotNull);
+    expect(store.takeAutoFinished(), isNull);
   });
 
   test('a "Home" session round trips through finish, JSON and reload', () async {

@@ -11,6 +11,13 @@ import 'widgets/time_format.dart';
 
 /// Single app store. Storage is behind [SessionRepository]; the in-progress
 /// session is saved on every change.
+/// An open session that a new start finished at its last set.
+class AutoFinished {
+  const AutoFinished({required this.startedAt, required this.endedAt});
+  final int startedAt;
+  final int endedAt;
+}
+
 class AppStore extends ChangeNotifier {
   AppStore(this._repo, {CountdownStore? countdown}) : countdown = countdown ?? CountdownStore();
 
@@ -258,7 +265,15 @@ class AppStore extends ChangeNotifier {
     String? dayNote,
   }) {
     // An open session with no done set holds nothing the user logged: a new
-    // start replaces it. With a done set it is resumed, so work is never lost.
+    // start replaces it. One with a done set is finished first, at its last
+    // set, and kept (owner's rule, 2026-12-09); [takeAutoFinished] tells which.
+    final Session? old = active;
+    if (old != null && hasDoneSet) {
+      final int end = lastSetAt ?? DateTime.now().millisecondsSinceEpoch;
+      if (finish(endedAt: end) != null) {
+        _autoFinished = AutoFinished(startedAt: old.startedAt, endedAt: end);
+      }
+    }
     if (active == null || !hasDoneSet) {
       final String name = activity.trim().isEmpty ? gymType : activity.trim();
       active = Session(
@@ -277,9 +292,15 @@ class AppStore extends ChangeNotifier {
       _commit();
       return;
     }
-    // One session at a time: an open session with logged sets is resumed.
-    _select(openIndex());
-    notifyListeners();
+  }
+
+  AutoFinished? _autoFinished;
+
+  /// The old session that the last [begin] finished, once; then null.
+  AutoFinished? takeAutoFinished() {
+    final AutoFinished? a = _autoFinished;
+    _autoFinished = null;
+    return a;
   }
 
   /// Whether any set of the open session is done.
@@ -287,9 +308,25 @@ class AppStore extends ChangeNotifier {
     return active?.exercises.any((Exercise e) => e.sets.any((SetEntry s) => s.done)) ?? false;
   }
 
+  /// The time of the latest done set of the open session that has a time, in
+  /// ms; null when there is none.
+  int? get lastSetAt {
+    int? last;
+    for (final Exercise e in active?.exercises ?? <Exercise>[]) {
+      for (final SetEntry s in e.sets) {
+        final int? t = s.at;
+        if (s.done && t != null && (last == null || t > last)) {
+          last = t;
+        }
+      }
+    }
+    return last;
+  }
+
   /// Ends the open session. Returns the id of the saved session, or null when
-  /// nothing was saved (no done set).
-  String? finish() {
+  /// nothing was saved (no done set). [endedAt] (ms) is the end time to save;
+  /// the default is now. A forgotten session is finished at its last set.
+  String? finish({int? endedAt}) {
     final Session? a = active;
     if (a == null) {
       return null;
@@ -323,13 +360,13 @@ class AppStore extends ChangeNotifier {
     a.skipped = skipped.isEmpty ? null : skipped;
     String? savedId;
     if (kept.isNotEmpty) {
-      a.endedAt = DateTime.now().millisecondsSinceEpoch;
+      a.endedAt = endedAt ?? DateTime.now().millisecondsSinceEpoch;
       // A continued session is in the log already: the new end replaces it.
       sessions.removeWhere((Session s) => s.id == a.id);
       sessions.add(a);
       savedId = a.id;
       _undo = before;
-      _undoAt = a.endedAt!;
+      _undoAt = DateTime.now().millisecondsSinceEpoch;
     }
     active = null;
     _select(0);

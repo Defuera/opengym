@@ -110,3 +110,31 @@ Open points:
 ## Addendum 2026-12-09: the badge is on the sheet only
 
 The owner, 2026-12-09: "remove icons from chips, and let's only show them on detailed exercise page, so on bottom sheet." The orange "!" shows only on the Exercise sheet, no longer on the session cards, the exercise title or My exercises. See ADR-054.
+
+## Addendum 2026-12-09: the coach prefills the description, and the picture follows it
+
+**The owner's words, 2026-12-09.** On the Exercise sheet of "Glute Drive" (a correct picture of a glute-drive machine, and under it "The coach needs your input to describe this exercise."): "This is very weird. The coach has completely correct image, but doesn't have a description. Let's prefill descriptions, and yeah, it's super stupid that" Then, on the order of the work: "So it should work like this. When I add a new exercise, first and foremost, coach generates a description. They might also just ask me. Probably we need kind of to have it as a chat interface as well. And then they generate an image with that description. This shouldn't work otherwise. I mean, other way around."
+
+**Cause (Verified in source on 2026-12-09; not run live).** The movement text lives on the library exercise (`exercises.movement`), not on the person's exercise row. No job wrote one except `match_exercise` (only when it found no catalogue hit and returned a sentence) and the chat or `correct` (the person's own words). A catalogue exercise has an empty movement (ADR-048). The picture job drew from the name and, when it matched, from the two public photos, so it needed no description. The sheet decides "needs your input" from the movement text alone. So a correct picture and "needs input" went together. Live read by the coordinator on 2026-12-09, 08:40, read only: 80 exercises of the owner, 37 with no link, 19 linked to a catalogue exercise (18 of 18 have no movement), 24 linked to a private exercise (4 of 24 have a movement). That is 76 of 80 with no description.
+
+**The job `describe_exercise`.** New AI job, ADR-004 pipeline. Input, raw data only: the person's name, the linked library exercise (name, equipment, muscles), the equipment text of the places where he logged it, his sets of the last 90 days (date, reps, kg or minutes) and the coach's plan notes that named it. Output: `{known, movement (max 400), muscles (max 8), equipment (max 60)}`. `known: false` when the data does not tell how one repetition goes. No rules per exercise in the prompt. The plain fallback is `known: false`. A call counts in `aiCalls` and `aiUsage` like every job.
+
+**What is written.** With `known: true` the movement, muscles and equipment go to the person's exercise with `understanding: "ai"`, so the sheet shows "The coach's guess" with "Yes, that's right". It never writes a row with `understanding: "person"`, a merged or archived row, or an exercise that has a movement text. It never writes a catalogue row: a new private exercise is made (it keeps the `sourceId` of the catalogue exercise). A private exercise that only this row uses is filled in place. With `known: false` nothing is written and the sheet keeps "needs input"; the button "Describe it to the coach" opens the exercise chat, where the coach asks (this addendum above). The change adds no message of its own.
+
+**Order: description first, then the picture.** `commands/exerciseArt:request` (and every code path that asks for art of a name: the plan, the coach tools) no longer starts a picture for an exercise with no movement text. It schedules `describe_exercise` (once in 10 minutes per row) and the status stays "none". When a description is written (the guess, or the person's words in the chat), the picture is requested then, keyed by the exercise and its `rev`. The picture prompt now carries the movement and the equipment next to the muscles, also when photos are used. A picture that exists stays: no redraw for the guess and none for the backfill.
+
+**How the guess avoids a new picture (Verified by tests).** A picture is asked for only by `correctRow` (the person's words) and by the new description write, and the second only when the exercise has no ready or pending picture. A private exercise is filled in place with no `rev` change, so the picture at that `rev` stays current. A new private exercise gets the old name-keyed picture attached at `rev` 1. "Yes, that's right" (`confirm`) asks for no picture.
+
+**Triggers.** (a) A request for art of a name, which is where an exercise is created or linked. The old hook after `match_exercise` is not used: the match job now runs only for old name-keyed rows. (b) The one-time backfill `jobs/describeExercises:backfill`: pages of 5 exercises, calls 3 s apart, next page after 20 s; it skips rows that are described, decided by the person, merged, archived, or already tried; a second run schedules nothing. The row field `describeTriedAt` marks a tried row.
+
+**Cost.** One chat call per exercise without a description: 76 calls for the owner by the live read above (the fixtures hold no count of his exercises). The pictures that follow cost image calls only for exercises that have no picture yet; the daily cap of 40 new pictures applies, and the rest follow on the next request. Not measured live.
+
+**Consequence to know.** A picture drawn from a person's private exercise belongs to that exercise, so it is no longer one shared picture per name for all users (ADR-039). With one user this changes nothing today.
+
+**Bet.**
+- Metric: the owner's user exercises with no movement text.
+- Before: 76 of 80 (live read, 2026-12-09, 08:40, by the coordinator).
+- Expected: only those the coach cannot tell.
+- Read date: 2026-12-16.
+- Status of the read: not done. The verdict is written on or after the read date.
+

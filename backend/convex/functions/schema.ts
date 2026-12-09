@@ -203,6 +203,8 @@ export const openSessionFields = {
  * Convex refuses a deploy when a stored row has none: deploy point 2 of ADR-039 only after `jobs/migrations:userIdReport` shows zero rows without it.
  */
 const ownedBy = { userId: v.string() };
+/** One point of a review: what happened, and why it matters. */
+const reviewPoint = v.object({ what: v.string(), why: v.string() });
 
 export default defineSchema({
   // The people of the app (ADR-039). `userId` is the id the rest of the data uses ("owner" for the first person). Not a fact the coach reads.
@@ -424,6 +426,11 @@ export default defineSchema({
     changes: v.optional(v.array(v.string())),
     /** A NEW review, the coach's debrief (ADR-041): a message and, most days, one question with quick answers. */
     message: v.optional(v.string()),
+    /** Since the addendum of 2026-12-09 to ADR-041: the parts of the review. `message` is their plain rendering. */
+    headline: v.optional(v.string()),
+    good: v.optional(v.array(reviewPoint)),
+    bad: v.optional(v.array(reviewPoint)),
+    next: v.optional(reviewPoint),
     question: v.optional(coachQuestion),
     ...ownedBy,
   }).index("by_user_and_sessionId", ["userId", "sessionId"]),

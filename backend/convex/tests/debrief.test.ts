@@ -32,7 +32,7 @@ describe("opening the debrief chat", () => {
     const { threadId } = await open(TOKEN);
     const m = await messages(TOKEN, threadId);
     expect(m).toHaveLength(1);
-    expect(m[0]).toMatchObject({ role: "assistant", text: "Mock debrief: solid session, keep it up.", question: { text: "How do you feel?", answers: [{ id: "a1", label: "Fine" }, { id: "a2" }, { id: "a3" }] } });
+    expect(m[0]).toMatchObject({ role: "assistant", text: expect.stringContaining("Mock debrief: a solid session."), question: { text: "How do you feel?", answers: [{ id: "a1", label: "Fine" }, { id: "a2" }, { id: "a3" }] } });
     expect((await threads(USER_A))[0]).toMatchObject({ debriefOf: "s1", title: "Debrief: Gym Push" });
     expect(await t.query(api.queries.reviews.get, { token: TOKEN, sessionId: "s1" })).toMatchObject({ stored: true, debrief: { threadId, answered: false } });
   });

@@ -50,6 +50,9 @@ function best(sets: (Set | Planned)[]): { text: string; kg: number; reps: number
   return top;
 }
 
+/** One set as text: "12x20" (reps x kg), or "25 min" / "25 min, 3 km" for a time entry. */
+const setText = (x: Set | Planned): string => (isTimeSet(x as { minutes?: number }) ? `${fmtKg((x as { minutes: number }).minutes)} min${(x as { distanceKm?: number }).distanceKm !== undefined ? `, ${fmtKg((x as { distanceKm: number }).distanceKm)} km` : ""}` : `${(x as { reps: number }).reps}x${fmtKg((x as { kg: number }).kg)}`);
+
 const signed = (n: number, unit: string) => `${n > 0 ? "+" : "-"}${fmtKg(Math.abs(n))} ${unit}`;
 
 /** The signed change of the best entry against the earlier one, as text made here. */
@@ -96,6 +99,10 @@ export function reviewFacts(all: Session[], s: Session, o: FactsOptions = {}) {
     return {
       name: e.name,
       bestToday: now.text,
+      // Every set as done, in order, next to the planned sets (when the session had a plan) and the comment of the person on the exercise.
+      doneSets: e.sets.map(setText),
+      ...(e.planned !== undefined ? { plannedSets: e.planned.map(setText) } : {}),
+      ...(e.comment ? { commentFromThePerson: e.comment } : {}),
       firstTime: last === undefined,
       ...(last && was && lastDay ? { lastTime: { date: lastDay, best: was.text }, change: change(now, was), daysSinceLast: Math.max(0, (dayNumber(today) ?? 0) - (dayNumber(lastDay) ?? 0)) } : {}),
     };
@@ -139,7 +146,6 @@ export function reviewFacts(all: Session[], s: Session, o: FactsOptions = {}) {
     return [{ title: p.title, week: `${now.week} of ${now.weeks}`, sessionsDoneThisWeek: done, sessionsPlannedThisWeek: now.slots.length, daysToProgramEnd: (dayNumber(p.endsOn) ?? 0) - (dayNumber(day) ?? 0) }];
   });
 
-  const comments = s.exercises.filter((e) => e.comment).map((e) => ({ exercise: e.name, text: e.comment! }));
   const body = (o.entries ?? []).filter((e) => activityKey(e.kind) === "body" && !e.madeSession && e.text.trim() !== "" && localDate(e.at, tz) === day).map((e) => ({ time: localTime(e.at, tz), text: e.text }));
 
   return {
@@ -147,7 +153,6 @@ export function reviewFacts(all: Session[], s: Session, o: FactsOptions = {}) {
     exercises,
     ...(againstPlan ? { againstPlan } : {}),
     ...(programs.length > 0 ? { program: programs } : {}),
-    ...(comments.length > 0 ? { commentsFromThePerson: comments } : {}),
     ...(s.note ? { noteFromThePerson: s.note } : {}),
     ...(body.length > 0 ? { bodyLogToday: body } : {}),
   };

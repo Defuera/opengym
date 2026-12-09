@@ -23,7 +23,11 @@ export const ReviewQuestionSchema = z.object({
   answers: z.array(z.object({ id: z.string().min(1).max(20), label: z.string().min(1).max(24) })).min(2).max(4),
 });
 
-export const REVIEW_MESSAGE_MAX = 600;
+/** The longest plain text of a review. An old review is at most 600; a new one is its headline and points written out (addendum 2026-12-09), so it can be longer. */
+export const REVIEW_MESSAGE_MAX = 1800;
+
+/** One point of a review (addendum 2026-12-09): what happened, with the numbers, and why it matters for the person. */
+export const ReviewPointSchema = z.object({ what: z.string().min(1).max(140), why: z.string().min(1).max(160) });
 
 /**
  * A review as stored. A NEW review (ADR-041) has `message` and maybe `question`. An OLD one has `summary` and `changes`
@@ -35,12 +39,20 @@ export const ReviewSchema = z.object({
   summary: z.string().max(400).optional(),
   changes: z.array(z.string()).max(5).optional(),
   message: z.string().max(REVIEW_MESSAGE_MAX).optional(),
+  /** A review after 2026-12-09 also has the parts; `message` is their plain rendering. A review with no `headline` is shown as its `message`. */
+  headline: z.string().max(120).optional(),
+  good: z.array(ReviewPointSchema).max(2).optional(),
+  bad: z.array(ReviewPointSchema).max(2).optional(),
+  next: ReviewPointSchema.optional(),
   question: ReviewQuestionSchema.optional(),
 });
 
-/** What the review job returns: the debrief message, and a question with 2 to 4 short answer labels (the ids are made in code). */
+/** What the review job returns: a headline, what was good, what was not, one next step, and a question with 2 to 4 short answer labels (the ids are made in code). The plain `message` is made in code from these. */
 export const ReviewDraftSchema = z.object({
-  message: z.string().min(1).max(REVIEW_MESSAGE_MAX),
+  headline: z.string().min(1).max(120),
+  good: z.array(ReviewPointSchema).max(2).default([]),
+  bad: z.array(ReviewPointSchema).max(2).default([]),
+  next: ReviewPointSchema.nullable().default(null),
   question: z.object({ text: z.string().min(1).max(120), answers: z.array(z.string().min(1).max(24)).min(2).max(4) }).optional(),
 });
 
@@ -74,6 +86,7 @@ export const ImportOutputSchema = z.object({
 });
 
 export type ImportJob = z.infer<typeof ImportJobSchema>;
+export type ReviewPoint = z.infer<typeof ReviewPointSchema>;
 export type Review = z.infer<typeof ReviewSchema>;
 export type ReviewDraft = z.infer<typeof ReviewDraftSchema>;
 export type ImportSessionDraft = z.infer<typeof ImportSessionDraftSchema>;

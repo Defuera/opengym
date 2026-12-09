@@ -30,7 +30,7 @@ describe("review_session input (ADR-041)", () => {
     expect(data.notesFromTheUser).toEqual([{ topic: "elbow", text: "Left elbow hurts", stored: "2026-11-18" }]);
     expect(data.session).toBeUndefined();
     expect(data.before).toBeUndefined();
-    expect(data.facts.commentsFromThePerson).toEqual([{ exercise: "Leg Press", text: "knee felt fine" }]);
+    expect(data.facts.exercises[0]!.commentFromThePerson).toBe("knee felt fine");
   });
 
   it("works with no goals and notes from the caller", () => {
@@ -45,14 +45,23 @@ describe("review_session input (ADR-041)", () => {
   });
 
   it("refuses a number that is not in the data, and accepts the numbers of the facts", () => {
-    const ok = { message: "Wow, 5 kg more on the leg press than 3 days ago. How is the knee?", question: { text: "How is the knee?", answers: ["Fine", "Sore"] } };
+    const ok = { headline: "Good day.", good: [{ what: "Leg press is 5 kg more than 3 days ago.", why: "That is progress." }], bad: [], next: null, question: { text: "How is the knee?", answers: ["Fine", "Sore"] } };
     expect(reviewSessionJob.check!(ok, input)).toBeNull();
-    expect(reviewSessionJob.check!({ message: "That is 40 kg more." }, input)).toMatch(/number 40 is not in facts/);
+    expect(reviewSessionJob.check!({ ...ok, bad: [{ what: "That is 40 kg more.", why: "Too fast." }] }, input)).toMatch(/number 40 is not in facts/);
+    expect(reviewSessionJob.check!({ ...ok, next: { what: "Add 99 kg.", why: "x" } }, input)).toMatch(/number 99/);
     expect(JSON.stringify(reviewData(input))).toContain("12x35");
   });
 
   it("falls back to an empty message, which the job does not store", () => {
-    expect(reviewSessionJob.fallback(input)).toEqual({ message: "" });
+    expect(reviewSessionJob.fallback(input)).toEqual({ headline: "", good: [], bad: [], next: null });
+  });
+
+  it("gives each exercise the planned sets next to the done sets, and the comment of the person", () => {
+    const planned = [10, 6, 6, 8, 7, 6], did = [12, 6, 6, 8, 6, 12];
+    const s: Session = { ...now, exercises: [{ name: "Bench", sets: did.map((reps) => ({ reps, kg: 60, max: false })), planned: planned.map((reps) => ({ reps, kg: 60, max: false })), comment: "Wow" }] };
+    const e = buildReviewInput([before, s], s, [], { goals, context }).facts.exercises[0]!;
+    expect(e).toMatchObject({ name: "Bench", doneSets: ["12x60", "6x60", "6x60", "8x60", "6x60", "12x60"], plannedSets: ["10x60", "6x60", "6x60", "8x60", "7x60", "6x60"], commentFromThePerson: "Wow" });
+    expect(JSON.stringify(reviewData(buildReviewInput([before, s], s, [], { goals, context })))).toContain("plannedSets");
   });
 });
 
@@ -63,15 +72,33 @@ describe("the review shape", () => {
   });
 
   it("the draft needs 2 to 4 answers and a message", () => {
-    expect(ReviewDraftSchema.safeParse({ message: "Good." }).success).toBe(true);
-    expect(ReviewDraftSchema.safeParse({ message: "Good.", question: { text: "q", answers: ["only one"] } }).success).toBe(false);
-    expect(ReviewDraftSchema.safeParse({ message: "Good.", question: { text: "q", answers: ["1", "2", "3", "4", "5"] } }).success).toBe(false);
-    expect(ReviewDraftSchema.safeParse({ message: "" }).success).toBe(false);
+    expect(ReviewDraftSchema.safeParse({ headline: "Good." }).success).toBe(true);
+    expect(ReviewDraftSchema.safeParse({ headline: "Good.", question: { text: "q", answers: ["only one"] } }).success).toBe(false);
+    expect(ReviewDraftSchema.safeParse({ headline: "Good.", question: { text: "q", answers: ["1", "2", "3", "4", "5"] } }).success).toBe(false);
+    expect(ReviewDraftSchema.safeParse({ headline: "" }).success).toBe(false);
+  });
+
+  const pt = { what: "Bench 12x60 at the end.", why: "Double the plan, so the back-off was easy." };
+  it("accepts the new shape and refuses a point with no reason", () => {
+    expect(ReviewDraftSchema.safeParse({ headline: "Strong day.", good: [pt], bad: [], next: pt }).success).toBe(true);
+    expect(ReviewDraftSchema.safeParse({ headline: "Strong day.", good: [{ what: "Bench 12x60." }] }).success).toBe(false);
+    expect(ReviewDraftSchema.safeParse({ headline: "Strong day.", bad: [{ what: "x", why: "" }] }).success).toBe(false);
+    expect(ReviewDraftSchema.safeParse({ headline: "Strong day.", good: [pt, pt, pt] }).success).toBe(false);
+    expect(ReviewDraftSchema.safeParse({ headline: "Strong day.", next: { what: "x", why: "y".repeat(161) } }).success).toBe(false);
+  });
+
+  it("fills the plain message from the headline and the points", () => {
+    const r = finalizeReview(ReviewDraftSchema.parse({ headline: "Strong day.", good: [pt], next: pt }));
+    expect(r.headline).toBe("Strong day.");
+    expect(r.good).toEqual([pt]);
+    expect("bad" in r).toBe(false);
+    expect(r.message).toBe("Strong day.\n\nGood:\n- Bench 12x60 at the end. Double the plan, so the back-off was easy.\n\nNext time:\n- Bench 12x60 at the end. Double the plan, so the back-off was easy.");
+    expect(ReviewSchema.safeParse({ sessionId: "s", source: "ai", ...r }).success).toBe(true);
   });
 
   it("code makes the answer ids", () => {
-    expect(finalizeReview({ message: "Good.", question: { text: "Pain?", answers: ["No", "A bit"] } })).toEqual({ message: "Good.", question: { text: "Pain?", answers: [{ id: "a1", label: "No" }, { id: "a2", label: "A bit" }] } });
-    expect(finalizeReview({ message: "Good." })).toEqual({ message: "Good." });
+    expect(finalizeReview(ReviewDraftSchema.parse({ headline: "Good.", question: { text: "Pain?", answers: ["No", "A bit"] } }))).toEqual({ message: "Good.", headline: "Good.", question: { text: "Pain?", answers: [{ id: "a1", label: "No" }, { id: "a2", label: "A bit" }] } });
+    expect(finalizeReview(ReviewDraftSchema.parse({ headline: "Good." }))).toEqual({ message: "Good.", headline: "Good." });
   });
 });
 
@@ -83,8 +110,8 @@ describe("review_session with the chat of the session", () => {
     const input = buildReviewInput([a, b], b, [], { goals, context, sessionChat: chat });
     expect(Object.keys(reviewData(input)).slice(0, 2)).toEqual(["facts", "sessionChat"]);
     expect(reviewData(input).sessionChat).toEqual(chat);
-    expect(reviewSessionJob.check!({ message: "You felt it from set 2, at 15 reps." }, input)).toBeNull();
-    expect(reviewSessionJob.check!({ message: "You did 99 reps." }, input)).toMatch(/number 99/);
+    expect(reviewSessionJob.check!({ headline: "You felt it from set 2, at 15 reps.", good: [], bad: [], next: null }, input)).toBeNull();
+    expect(reviewSessionJob.check!({ headline: "You did 99 reps.", good: [], bad: [], next: null }, input)).toMatch(/number 99/);
   });
   it("leaves the field out with no chat, and the prompt names sessionChat", () => {
     expect("sessionChat" in reviewData(buildReviewInput([a, b], b, [], { goals, context, sessionChat: [] }))).toBe(false);

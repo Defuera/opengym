@@ -3,7 +3,7 @@ import { fociByUse, loggedName } from "./rules/foci";
 import { truncate } from "./rules/util";
 import { dropAvoided } from "./rules/limits";
 import { activityKey } from "./sessionShape";
-import { REVIEW_MESSAGE_MAX, type Limit, type PlanDraft, type ReviewDraft, type Session, type StartProposal } from "./schema";
+import { REVIEW_MESSAGE_MAX, type Limit, type PlanDraft, type ReviewDraft, type ReviewPoint, type Session, type StartProposal } from "./schema";
 
 /**
  * Safety limits and truncations for a plan draft (ADR-004). `allSessions` must be the FULL history:
@@ -17,11 +17,26 @@ export function finalizePlan(draft: PlanDraft, allSessions: Session[], limits: L
   };
 }
 
-/** The stored shape of a debrief: the message cut to its limit, the answers with ids made here (a1, a2, ...). */
+/** The plain text of a review: the headline, then each point with its reason. For older app builds, the coach context and the debrief chat. */
+export function reviewText(d: Pick<ReviewDraft, "headline" | "good" | "bad" | "next">): string {
+  const part = (label: string, ps: ReviewPoint[]) => (ps.length ? [`${label}\n${ps.map((p) => `- ${p.what} ${p.why}`).join("\n")}`] : []);
+  return truncate([d.headline, ...part("Good:", d.good), ...part("Not so good:", d.bad), ...part("Next time:", d.next ? [d.next] : [])].join("\n\n"), REVIEW_MESSAGE_MAX);
+}
+
+/** The stored shape of a debrief: the parts cut to their limits, the plain `message` made from them, the answers with ids made here (a1, a2, ...). */
 export function finalizeReview(draft: ReviewDraft) {
   const q = draft.question;
+  const point = (p: ReviewPoint) => ({ what: truncate(p.what, 140), why: truncate(p.why, 160) });
+  const headline = truncate(draft.headline, 120);
+  const good = draft.good.slice(0, 2).map(point);
+  const bad = draft.bad.slice(0, 2).map(point);
+  const next = draft.next ? point(draft.next) : undefined;
   return {
-    message: truncate(draft.message, REVIEW_MESSAGE_MAX),
+    message: reviewText({ headline, good, bad, next: next ?? null }),
+    headline,
+    ...(good.length ? { good } : {}),
+    ...(bad.length ? { bad } : {}),
+    ...(next ? { next } : {}),
     ...(q ? { question: { text: truncate(q.text, 120), answers: q.answers.slice(0, 4).map((label, i) => ({ id: `a${i + 1}`, label: truncate(label, 24) })) } } : {}),
   };
 }

@@ -163,7 +163,7 @@ describe("a late write does not bring a marked row back", () => {
     expect((await sessionRows()).find((s) => s.sessionId === "l1")!.minutes).toBeUndefined();
     expect(await t.query(internal.jobs.parseLog.input, { userId: "owner", sessionId: "l1", text: "ran 5k" })).toBeNull();
     expect(await reviewRows()).toHaveLength(0);
-    await t.mutation(internal.jobs.reviews.save, { userId: "owner", sessionId: "s1", version: 1, source: "ai", message: "x" });
+    await t.mutation(internal.jobs.reviews.save, { userId: "owner", sessionId: "s1", version: 1, source: "ai", headline: "x", good: [], bad: [], next: null });
     expect(await reviewRows()).toHaveLength(0);
     expect(await t.query(internal.jobs.reviews.input, { userId: "owner", sessionId: "s1" })).toBeNull();
   });

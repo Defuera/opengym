@@ -14,6 +14,8 @@ import { buildReviewInput } from "../model/ai/jobs/inputs";
 import { reviewSessionJob } from "../model/ai/jobs/reviewSession";
 import { finalizeReview } from "../model/proposals";
 
+const reviewPointArg = v.object({ what: v.string(), why: v.string() });
+
 /** Bounded input for one review; null if the session is gone. */
 export const input = internalQuery({
   args: { userId: v.string(), sessionId: v.string() },
@@ -28,7 +30,7 @@ export const input = internalQuery({
 
 /** Stores the debrief unless the session was deleted meanwhile or a newer review is stored. */
 export const save = internalMutation({
-  args: { userId: v.string(), sessionId: v.string(), version: v.number(), source: proposalSource, message: v.string(), question: v.optional(v.object({ text: v.string(), answers: v.array(v.string()) })) },
+  args: { userId: v.string(), sessionId: v.string(), version: v.number(), source: proposalSource, headline: v.string(), good: v.array(reviewPointArg), bad: v.array(reviewPointArg), next: v.nullable(reviewPointArg), question: v.optional(v.object({ text: v.string(), answers: v.array(v.string()) })) },
   handler: async (ctx, { userId, sessionId, version, source, ...draft }) => {
     if (!(await sessionBySessionId(ctx, userId, sessionId))) return;
     const old = await ctx.db.query("reviews").withIndex("by_user_and_sessionId", (q) => q.eq("userId", userId).eq("sessionId", sessionId)).unique();

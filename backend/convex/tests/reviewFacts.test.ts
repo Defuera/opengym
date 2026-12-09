@@ -17,7 +17,7 @@ describe("facts per exercise", () => {
 
   it("matches the same exercise with its date and best set, and signs the change", () => {
     const f = reviewFacts([...past, sess("c", 0, [ex("Leg Press", [[10, 60], [12, 55]])])], sess("c", 0, [ex("Leg Press", [[10, 60], [12, 55]])]), { timeZone: "UTC" });
-    expect(f.exercises).toEqual([{ name: "Leg Press", bestToday: "10x60", firstTime: false, lastTime: { date: "2026-11-23", best: "12x55" }, change: "+5 kg", daysSinceLast: 3 }]);
+    expect(f.exercises).toEqual([{ name: "Leg Press", bestToday: "10x60", doneSets: ["10x60", "12x55"], firstTime: false, lastTime: { date: "2026-11-23", best: "12x55" }, change: "+5 kg", daysSinceLast: 3 }]);
   });
 
   it("says the same weight with more reps, a lower weight, and the same", () => {
@@ -30,7 +30,7 @@ describe("facts per exercise", () => {
 
   it("marks a first time, with no last time and no change", () => {
     const f = reviewFacts([...past, sess("c", 0, [ex("Deadlift", [[5, 80]])])], sess("c", 0, [ex("Deadlift", [[5, 80]])]), { timeZone: "UTC" });
-    expect(f.exercises).toEqual([{ name: "Deadlift", bestToday: "5x80", firstTime: true }]);
+    expect(f.exercises).toEqual([{ name: "Deadlift", bestToday: "5x80", doneSets: ["5x80"], firstTime: true }]);
   });
 
   it("does not match a different exercise by looks (Leg Extension is not Leg Press)", () => {
@@ -127,7 +127,7 @@ describe("program, comments and the body log", () => {
       { kind: "Body", text: "yesterday: back ache", at: T0 - DAY },
     ];
     const f = reviewFacts([s], s, { entries, timeZone: "UTC" });
-    expect(f.commentsFromThePerson).toEqual([{ exercise: "Squat", text: "knee clicked" }]);
+    expect(f.exercises[0]!.commentFromThePerson).toBe("knee clicked");
     expect(f.noteFromThePerson).toBe("tired");
     expect(f.bodyLogToday).toEqual([{ time: "07:00", text: "left knee a bit sore" }]);
   });

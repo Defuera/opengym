@@ -6,9 +6,12 @@ import { nameKey } from "../model/userExercises";
 import { makePrivate, readableExercise } from "./exercisesDb";
 import { pointAt, rowById, sharedByAnother } from "./userExercisesDb";
 
+/** Tries before this time used the first prompt, which said "not known" for common exercises (2026-12-09); they are tried once more. */
+const FIRST_PROMPT_UNTIL = Date.parse("2026-12-09T08:00:00Z");
+
 /** True when describe_exercise may still describe this row: live, not merged, the AI's own understanding, never tried, and no movement text on its exercise. */
 export async function needsDescription(ctx: Pick<QueryCtx, "db">, userId: string, row: Doc<"userExercises">): Promise<boolean> {
-  if (row.archivedAt !== undefined || row.mergedInto !== undefined || row.understanding === "person" || row.describeTriedAt !== undefined) return false;
+  if (row.archivedAt !== undefined || row.mergedInto !== undefined || row.understanding === "person" || (row.describeTriedAt !== undefined && row.describeTriedAt >= FIRST_PROMPT_UNTIL)) return false;
   const ex = row.exerciseId ? await readableExercise(ctx, userId, row.exerciseId) : null;
   return !ex || ex.movement.trim() === "";
 }

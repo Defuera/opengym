@@ -30,7 +30,7 @@ export const DescribeExerciseSchema = z.object({
 });
 export type DescribeExerciseOutput = z.infer<typeof DescribeExerciseSchema>;
 
-const ROLE = `A person logs an exercise under their own name. From the data, say how one repetition goes: the equipment, the start position and the end position. Also give the muscles it works and the equipment. If the data does not tell how one repetition goes, set known to false.`;
+const ROLE = `A person logs an exercise under their own name. Say how one repetition goes: the equipment, the start position and the end position. Also give the muscles it works and the equipment. Use what you know about the exercise from its name and the library entry; the place says which equipment there is, and the sets show the loads he uses. Set known to false only when the name could mean several different movements and the data does not settle which.`;
 
 export const describeExerciseJob: JobDef<DescribeExerciseInput, DescribeExerciseOutput> = {
   name: "describe_exercise",

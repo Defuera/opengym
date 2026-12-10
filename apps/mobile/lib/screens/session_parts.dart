@@ -18,7 +18,6 @@ import '../widgets/exercise_panel.dart';
 import '../widgets/hint_card.dart';
 import '../widgets/item_state.dart';
 import '../widgets/note_box.dart';
-import '../widgets/og_icon_button.dart';
 import '../widgets/og_sheet.dart';
 import '../widgets/set_list.dart';
 import '../widgets/time_list.dart';
@@ -203,14 +202,12 @@ class _SessionPanelState extends State<SessionPanel> {
           ? _ArtThumb(name: ex.name, image: image, deps: d)
           : d == null
               ? null
-              : Semantics(
-                  label: 'Exercise details',
-                  button: true,
-                  child: OgIconButton(
-                    key: const ValueKey<String>('exercise-details'),
-                    icon: Icons.info_outline,
-                    onPressed: () => showExerciseSheet(context, d, name: ex.name),
-                  ),
+              : IconButton(
+                  key: const ValueKey<String>('exercise-details'),
+                  tooltip: 'Exercise details',
+                  color: OG.ink,
+                  icon: const Icon(Icons.info_outline, size: 28),
+                  onPressed: () => showExerciseSheet(context, d, name: ex.name),
                 ),
       children: <Widget>[
         if (ex.isTime)

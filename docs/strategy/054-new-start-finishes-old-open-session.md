@@ -50,3 +50,11 @@ Verified in `apps/mobile/lib/store.dart`, `begin()`: an open session with a done
 - A session he forgot is saved with the time of his last set, so its length is true, and Health gets that length.
 - A person who started a session by mistake and logged a set cannot "continue" it from a new start. He can still continue a finished session for the continue window (`canContinue`).
 - Inferred: the rule also finishes a session that he paused on purpose with done sets, when he starts another one. That is what he asked for.
+
+## Addendum 2026-12-10: every finish ends at the last set
+
+The owner's words: "Yep, we should finish session when the last exercise is marked, not when finish session button is pressed."
+
+`AppStore.finish` now saves the end time as the time of the last done set (`lastSetAt`). When no done set has a time, it saves the current time. A caller can still pass an explicit end time. The session screen does not close on its own when the last set is marked: he can still add a set or an exercise. The Finish button only saves the session.
+
+Consequence: a session that he finishes late, for example at home, has its true length in the log and in Health.

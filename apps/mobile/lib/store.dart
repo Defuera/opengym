@@ -325,12 +325,15 @@ class AppStore extends ChangeNotifier {
 
   /// Ends the open session. Returns the id of the saved session, or null when
   /// nothing was saved (no done set). [endedAt] (ms) is the end time to save;
-  /// the default is now. A forgotten session is finished at its last set.
+  /// the default is the time of the last done set, else now: the session ends
+  /// when the last exercise is marked, not when Finish is pressed (owner's
+  /// rule, 2026-12-10).
   String? finish({int? endedAt}) {
     final Session? a = active;
     if (a == null) {
       return null;
     }
+    final int end = endedAt ?? lastSetAt ?? DateTime.now().millisecondsSinceEpoch;
     // The session as it is now, with the open sets: "Continue session" brings it back.
     final Session before = Session.fromJson(a.toJson());
     final List<Exercise> kept = <Exercise>[];
@@ -360,7 +363,7 @@ class AppStore extends ChangeNotifier {
     a.skipped = skipped.isEmpty ? null : skipped;
     String? savedId;
     if (kept.isNotEmpty) {
-      a.endedAt = endedAt ?? DateTime.now().millisecondsSinceEpoch;
+      a.endedAt = end;
       // A continued session is in the log already: the new end replaces it.
       sessions.removeWhere((Session s) => s.id == a.id);
       sessions.add(a);

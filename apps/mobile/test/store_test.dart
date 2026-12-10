@@ -87,6 +87,20 @@ void main() {
     expect(repo.state.active, isNull);
   });
 
+  test('finish ends the session at the last done set, not when Finish is pressed', () async {
+    final AppStore store = await _newStore(InMemorySessionRepository());
+    final int t0 = DateTime.now().millisecondsSinceEpoch - 3 * 3600000;
+    store.begin(prepared: <Exercise>[
+      Exercise(id: 'a', name: 'Squat', sets: <SetEntry>[
+        SetEntry(reps: 5, kg: 100, done: true, at: t0 + 600000),
+        SetEntry(reps: 5, kg: 100, done: true, at: t0 + 1800000),
+        SetEntry(reps: 5, kg: 100),
+      ]),
+    ]);
+    final Session s = store.sessionById(store.finish()!)!;
+    expect(s.endedAt, t0 + 1800000);
+  });
+
   test('finish with nothing done saves no session', () async {
     final InMemorySessionRepository repo = InMemorySessionRepository();
     final AppStore store = await _newStore(repo);

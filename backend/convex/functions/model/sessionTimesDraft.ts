@@ -38,6 +38,19 @@ export interface StoredSessionTimesDraft {
   appliedAt?: number;
 }
 
+/** The coach reads set times to the minute, so a time it writes can be up to a minute off a set. A start up to 1 minute after the first set moves to
+ * that set; an end up to 1 minute before the last set moves to that set. A bigger gap is left for `sessionTimesProblem`. Pure. */
+export const SNAP_MS = 60_000;
+export function snapToSets(start: number, end: number, setTimes: number[]): { start: number; end: number } {
+  if (setTimes.length === 0) return { start, end };
+  const first = Math.min(...setTimes);
+  const last = Math.max(...setTimes);
+  return {
+    start: start > first && start - first <= SNAP_MS ? first : start,
+    end: end < last && last - end <= SNAP_MS ? last : end,
+  };
+}
+
 /** Why the new times are not allowed, or null. `setTimes` are the `at` of the done sets of the session. Pure. */
 export function sessionTimesProblem(start: number, end: number, setTimes: number[]): string | null {
   if (end <= start) return "the end must be after the start";

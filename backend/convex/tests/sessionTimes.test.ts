@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../functions/_generated/api";
-import { DraftSessionTimesArgs, sessionTimesProblem } from "../functions/model/sessionTimesDraft";
+import { DraftSessionTimesArgs, sessionTimesProblem, snapToSets } from "../functions/model/sessionTimesDraft";
 import { isoLocal } from "../functions/model/ai/jobs/shared";
 import { setup, settle, stubOpenAi, TOKEN, type T } from "./helpers";
 
@@ -65,6 +65,14 @@ describe("the action schema and the checks", () => {
     expect(sessionTimesProblem(600_000, 1_200_000, [5])).toMatch(/outside/);
     expect(sessionTimesProblem(0, 600_000, [600_001])).toMatch(/outside/);
   });
+  it("moves a time up to 1 minute off a set to that set; a bigger gap is left as written", () => {
+    const sets = [at(8, 23) + 16_000, at(8, 55) + 47_000];
+    expect(snapToSets(at(8, 24), at(8, 55), sets)).toEqual({ start: sets[0], end: sets[1] });
+    expect(snapToSets(at(8, 20), at(9, 0), sets)).toEqual({ start: at(8, 20), end: at(9, 0) });
+    expect(snapToSets(at(8, 25), at(8, 53), sets)).toEqual({ start: at(8, 25), end: at(8, 53) });
+    expect(snapToSets(at(8, 0), at(9, 0), [])).toEqual({ start: at(8, 0), end: at(9, 0) });
+  });
+
   it("writes local ISO times with the offset of the zone", () => {
     expect(isoLocal(at(15, 47), "Europe/Amsterdam")).toBe("2026-12-07T16:47:00+01:00");
     expect(isoLocal(at(15, 47), "UTC")).toBe("2026-12-07T15:47:00+00:00");

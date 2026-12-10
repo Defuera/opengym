@@ -3,7 +3,7 @@ import type { MutationCtx } from "../_generated/server";
 import { sessionBySessionId } from "./db";
 import { markFactsChanged } from "./factsChanged";
 import { staleReason } from "./exerciseDraftDb";
-import { type DraftSessionTimesArgs, SESSION_TIMES_DONE, type StoredSessionTimesDraft, sessionTimesProblem, setTimesOf } from "../model/sessionTimesDraft";
+import { type DraftSessionTimesArgs, SESSION_TIMES_DONE, type StoredSessionTimesDraft, sessionTimesProblem, setTimesOf, snapToSets } from "../model/sessionTimesDraft";
 
 /**
  * Makes the stored draft of one `draft_session_times` action (ADR-053), or says why not. The session must be a finished, live session of this person
@@ -13,10 +13,14 @@ import { type DraftSessionTimesArgs, SESSION_TIMES_DONE, type StoredSessionTimes
 export async function buildSessionTimesDraft(ctx: MutationCtx, userId: string, a: DraftSessionTimesArgs): Promise<{ draft: StoredSessionTimesDraft } | { reject: string }> {
   const s = await sessionBySessionId(ctx, userId, a.sessionId);
   if (!s) return { reject: "no such finished session" };
-  const startedAt = a.startedAt !== undefined ? Date.parse(a.startedAt) : s.startedAt;
-  const endedAt = a.endedAt !== undefined ? Date.parse(a.endedAt) : s.endedAt;
+  const sets = setTimesOf(s.exercises);
+  const { start: startedAt, end: endedAt } = snapToSets(
+    a.startedAt !== undefined ? Date.parse(a.startedAt) : s.startedAt,
+    a.endedAt !== undefined ? Date.parse(a.endedAt) : s.endedAt,
+    sets,
+  );
   if (startedAt === s.startedAt && endedAt === s.endedAt) return { reject: "nothing would change" };
-  const problem = sessionTimesProblem(startedAt, endedAt, setTimesOf(s.exercises));
+  const problem = sessionTimesProblem(startedAt, endedAt, sets);
   if (problem) return { reject: problem };
   const title = `${s.type}${s.focus ? ` ${s.focus}` : ""}`.slice(0, 80);
   return { draft: { type: "session_times", sessionId: s.sessionId, startedAt, endedAt, why: a.why, before: { startedAt: s.startedAt, endedAt: s.endedAt, title } } };

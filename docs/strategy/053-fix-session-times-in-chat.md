@@ -72,3 +72,11 @@ The owner, in his words: "How can I edit this long session? I'm going to the ses
 - The server adds `sessionInView` to the coach input: the session with its times and the time of each set (`logForPrompt` with times), plus the note. Nothing is added when the session is not his or is gone.
 - The coach uses the existing draft actions. Today that is `draft_session_times`. No action edits sets yet.
 
+
+## Addendum 2026-12-10: a time within 1 minute of a set moves to the set
+
+The owner's words, with a screenshot of the refused draft: "This seems to be not working as intended."
+
+What happened (read from the live data): the last set of the 9 Dec Legs session was at 08:55:47. The coach sees set times to the minute, so it wrote an end of 08:55:00. The check refused it: "a logged set would fall outside the session".
+
+Fix: `snapToSets` runs before the check. A start up to 1 minute after the first set moves to that set. An end up to 1 minute before the last set moves to that set. A bigger gap is still refused.

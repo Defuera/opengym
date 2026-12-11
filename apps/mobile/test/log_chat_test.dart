@@ -194,10 +194,7 @@ void main() {
     expect(find.byType(EntryScreen), findsOneWidget);
     await t.tap(find.byIcon(Icons.chevron_left));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey<String>('log-close')));
-    await t.pumpAndSettle();
-    expect(find.byType(ChatScreen), findsNothing);
-    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('log-close')), findsNothing);
     expect(d.coach.currentId, isNotNull);
   });
 

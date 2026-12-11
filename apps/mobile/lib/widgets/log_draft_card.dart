@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
-import 'og_button.dart';
+import 'underline_link.dart';
 
 /// The log the coach drafted, as a card in the chat (ADR-032). It has the same
 /// frame as the whole-workout list ([PlanList]): kind, summary, time, then one
@@ -124,57 +124,20 @@ class _Row extends StatelessWidget {
   }
 }
 
-/// The end of a log chat: "Logged" and two actions. Close goes back to where
-/// the person came from; Open shows the entry.
+/// Under a logged entry in the chat: a link that opens the entry. The card
+/// above already says "Logged", and the chat goes on, so there is no Close:
+/// the back arrow leaves the chat (owner's rule, 2026-12-11).
 class LogEndLine extends StatelessWidget {
-  const LogEndLine({super.key, this.label = 'Logged', required this.onClose, this.onOpen});
+  const LogEndLine({super.key, required this.onOpen});
 
-  final String label;
-  final VoidCallback onClose;
-
-  /// Null: there is nothing to open (a goal, limit or note), so only Close shows.
-  final VoidCallback? onOpen;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return Align(
       key: const ValueKey<String>('log-end'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            const Icon(Icons.check_circle_outline, size: 20, color: OG.ink),
-            const SizedBox(width: 8),
-            Text(label, style: OG.body(weight: FontWeight.w700)),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: OgButton(
-                key: const ValueKey<String>('log-close'),
-                variant: OgVariant.plain,
-                minHeight: 48,
-                onPressed: onClose,
-                child: const Text('Close'),
-              ),
-            ),
-            if (onOpen != null) ...<Widget>[
-              const SizedBox(width: 12),
-              Expanded(
-                child: OgButton(
-                  key: const ValueKey<String>('log-open'),
-                  variant: OgVariant.accent,
-                  minHeight: 48,
-                  onPressed: onOpen,
-                  child: const Text('Open'),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ],
+      alignment: Alignment.centerLeft,
+      child: UnderlineLink(key: const ValueKey<String>('log-open'), label: 'Open the entry ›', onTap: onOpen),
     );
   }
 }

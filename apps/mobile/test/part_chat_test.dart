@@ -90,7 +90,7 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
     expect(find.text('Saved'), findsWidgets);
-    expect(find.byKey(const ValueKey<String>('log-close')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('log-close')), findsNothing);
     expect(find.byKey(const ValueKey<String>('log-open')), findsNothing);
   });
 

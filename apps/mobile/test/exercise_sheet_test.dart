@@ -279,7 +279,7 @@ void main() {
       await _go(t);
       expect(find.byKey(_k('log-draft-logged')), findsWidgets);
       expect(find.text('Changed'), findsWidgets);
-      expect(find.byKey(_k('log-end')), findsOneWidget); // "Changed" and Close
+      expect(find.byKey(_k('log-end')), findsNothing); // the card says Changed; no Close (2026-12-11)
     });
   });
 }

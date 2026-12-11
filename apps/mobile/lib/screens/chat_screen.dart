@@ -167,15 +167,10 @@ class _ChatScreenState extends State<ChatScreen> {
           appliedLabel: draft.noEntry ? 'Saved' : 'Logged',
         ));
         items.add(const SizedBox(height: 8));
-        if (draft.noEntry && draft.applied) {
-          // A goal, limit or note was saved: nothing else to open, so only Close.
-          items.add(LogEndLine(label: 'Saved', onClose: () => Navigator.of(context).pop()));
-          items.add(const SizedBox(height: 12));
-        }
       }
       final String? madeEntry = m.entryId;
       if (!m.mine && madeEntry != null) {
-        items.add(LogEndLine(onClose: () => Navigator.of(context).pop(), onOpen: () => _openEntry(madeEntry)));
+        items.add(LogEndLine(onOpen: () => _openEntry(madeEntry)));
         items.add(const SizedBox(height: 12));
       }
       final ExerciseDraft? exDraft = m.exerciseDraft;
@@ -183,20 +178,12 @@ class _ChatScreenState extends State<ChatScreen> {
         // An exercise draft (ADR-051): the same card as a log draft, with old -> new rows. The buttons are the question under it.
         items.add(LogDraftCard(kind: 'Exercise', summary: exDraft.title, rows: exDraft.rows, state: exDraft.state, appliedLabel: 'Changed'));
         items.add(const SizedBox(height: 8));
-        if (exDraft.applied) {
-          items.add(LogEndLine(label: 'Changed', onClose: () => Navigator.of(context).pop()));
-          items.add(const SizedBox(height: 12));
-        }
       }
       final SessionTimesDraft? stDraft = m.sessionTimesDraft;
       if (!m.mine && stDraft != null) {
         // A session times draft (ADR-053): the same card, with old -> new rows for start, end and duration, and the reason.
         items.add(LogDraftCard(kind: 'Session times', summary: stDraft.title, rows: stDraft.rows, state: stDraft.state, appliedLabel: 'Changed'));
         items.add(const SizedBox(height: 8));
-        if (stDraft.applied) {
-          items.add(LogEndLine(label: 'Changed', onClose: () => Navigator.of(context).pop()));
-          items.add(const SizedBox(height: 12));
-        }
       }
       // Under a draft card only the actions that left something out show a line; a plain reply shows one line for each action.
       final List<CoachAction> shown = <CoachAction>[for (final CoachAction a in m.actions) if ((draft == null && exDraft == null && stDraft == null) || a.reason != null) a];

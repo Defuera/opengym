@@ -109,3 +109,13 @@ Change:
 - No change to the backend, the screens or the texts.
 
 Bet: the metric is start requests that the server answered `ready` but that opened no session on the phone. Before: 2 of 3 on 2026-12-03. Expected: 0. Read date: 2026-12-15.
+
+## Addendum 2026-12-30: the finished session keeps the text typed at the start
+
+The owner asked the coach chat what he had typed to start a session. The coach could not see it. In his words: "We cannot see the prompts that I started the session with." and "Why cannot agent see?"
+
+Cause (read in the code): the app stored the text as `dayNote` on the open session only. When the session finished, the open row was removed, and the finished session was saved through the contract JSON, which had no `dayNote`. The text was lost on the server.
+
+Decision: the finished session keeps `dayNote` (same name, same limit of 2000; `sessionFields`, `SessionSchema`, the app's `toContractJson`). The coach chat reads it as `noteForToday` on a session in the recent log and on `sessionInView`, as it already did on `openSession`. The after-session review facts hold it as `noteForToday`. The chat ROLE says what `noteForToday` is. Information only, no prompt rule. Sessions finished before this change have no `dayNote`; it is not recovered.
+
+Bet: the metric is the share of sessions started with a typed text whose finished row has `dayNote`. Before: 0%. Expected: 100%. Read date: 2027-01-06.

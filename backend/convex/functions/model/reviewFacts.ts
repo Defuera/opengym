@@ -111,6 +111,7 @@ export function reviewFacts(all: Session[], s: Session, o: FactsOptions = {}) {
   const planned = s.exercises.filter((e) => e.planned !== undefined);
   const skipped = s.skipped ?? [];
   const hasPlan = s.planNote !== undefined || planned.length > 0 || skipped.length > 0;
+  const noteForToday = s.dayNote?.trim();
   const againstPlan = hasPlan
     ? {
         ...(s.planNote ? { planNote: s.planNote } : {}),
@@ -151,6 +152,7 @@ export function reviewFacts(all: Session[], s: Session, o: FactsOptions = {}) {
   return {
     session: { activity: s.type, ...(s.focus ? { focus: s.focus } : {}), date: day, ...(minutes !== undefined ? { minutes } : {}), ...(s.distanceKm !== undefined ? { distanceKm: s.distanceKm } : {}), doneSets: setCount(s), ...(usual ? { usual } : {}) },
     exercises,
+    ...(noteForToday ? { noteForToday } : {}),
     ...(againstPlan ? { againstPlan } : {}),
     ...(programs.length > 0 ? { program: programs } : {}),
     ...(s.note ? { noteFromThePerson: s.note } : {}),

@@ -92,6 +92,8 @@ export const SessionSchema = z
     /** The plan this session started from (ADR-041): the coach's reason, and the planned exercises that were removed or left with no done set. Absent: no plan. */
     planNote: z.string().max(PLAN_NOTE_MAX).optional(),
     skipped: z.array(SkippedExerciseSchema).max(30).optional(),
+    /** The text the person typed when they started the session (ADR-046), kept with the finished session. */
+    dayNote: z.string().max(2000).optional(),
   })
   .refine((s) => s.type.trim().length > 0, { message: "type must not be blank", path: ["type"] })
   .refine((s) => s.kind === "gym" || s.exercises.length === 0, {

@@ -67,6 +67,12 @@ describe("facts against the plan", () => {
     expect(a.addedNotPlanned).toEqual(["Face pull"]);
   });
 
+  it("gives the text typed at the start as noteForToday, with or without a plan", () => {
+    const plain = sess("c", 0, [ex("Bench", [[8, 60]])], { dayNote: " knee is sore " });
+    expect(reviewFacts([plain], plain).noteForToday).toBe("knee is sore");
+    expect(reviewFacts([s], s).noteForToday).toBeUndefined();
+  });
+
   it("has no plan block for a session with no plan", () => {
     const plain = sess("c", 0, [ex("Bench", [[8, 60]])]);
     expect(reviewFacts([plain], plain).againstPlan).toBeUndefined();

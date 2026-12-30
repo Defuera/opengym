@@ -67,6 +67,8 @@ export const sessionFields = {
   /** The plan this session started from (ADR-041), kept with the finished session so the coach can judge it: the coach's reason and the planned exercises that were removed or left with no done set. */
   planNote: v.optional(v.string()),
   skipped: v.optional(v.array(skippedExercise)),
+  /** The text the person typed when they started the session (ADR-046), kept with the finished session. */
+  dayNote: v.optional(v.string()),
 };
 
 /** A fact: a user goal. Client-made `goalId` makes writes idempotent. */

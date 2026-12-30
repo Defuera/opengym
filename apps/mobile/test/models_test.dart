@@ -149,6 +149,7 @@ void main() {
     expect(j['source'], 'app');
     expect(j['endedAt'], 5000);
     expect(j.containsKey('planNote'), isFalse);
+    expect(j.containsKey('dayNote'), isFalse);
     final Map<String, dynamic> ex =
         (j['exercises'] as List<Object?>).first as Map<String, dynamic>;
     expect(ex.keys.toSet(), <String>{'name', 'sets'});
@@ -163,6 +164,14 @@ void main() {
     expect(j['focus'], 'Push');
     expect(back.focus, 'Push');
     expect(j['type'], 'Gym');
+  });
+
+  test('the contract JSON of a finished session keeps the text typed at the start (dayNote)', () {
+    Session make(String? n) => Session(id: 'd', kind: 'gym', type: 'Gym', startedAt: 1, endedAt: 2, exercises: <Exercise>[], dayNote: n);
+    expect(make('  only 20 minutes  ').toContractJson()['dayNote'], 'only 20 minutes');
+    expect((make('x' * 2500).toContractJson()['dayNote'] as String).length, 2000);
+    expect(make('   ').toContractJson().containsKey('dayNote'), isFalse);
+    expect(Session.fromJson(_roundTrip(make('knee').toContractJson())).dayNote, 'knee');
   });
 
   test('a session with sets keeps any activity name; old Gym rows stay valid', () {

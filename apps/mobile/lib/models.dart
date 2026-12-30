@@ -438,6 +438,10 @@ class Session {
     if (pn != null && pn.isNotEmpty) {
       m['planNote'] = cutPlanNote(pn);
     }
+    final String? dn = dayNote?.trim();
+    if (dn != null && dn.isNotEmpty) {
+      m['dayNote'] = dn.length > 2000 ? dn.substring(0, 2000) : dn;
+    }
     final List<SkippedExercise>? sk = skipped;
     if (gym && sk != null && sk.isNotEmpty) {
       m['skipped'] = sk.take(30).map((SkippedExercise x) => x.toContractJson()).toList();
